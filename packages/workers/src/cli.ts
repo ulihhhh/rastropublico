@@ -6,6 +6,7 @@ import { runArchiveManifestos } from './jobs/archive-manifestos.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
 import { runScoreCommitments } from './jobs/score-commitments.js';
+import { runVerifyQuotes } from './jobs/verify-quotes.js';
 
 config({ path: path.resolve(import.meta.dirname, '../../../.env') });
 
@@ -55,6 +56,14 @@ async function main() {
     case 'score-commitments':
       await runScoreCommitments({ forceManual: args.includes('--force-manual') });
       break;
+    case 'verify-quotes': {
+      const partySlug = args.find((a) => a.startsWith('--party='))?.slice('--party='.length).trim();
+      await runVerifyQuotes({
+        partySlug,
+        fixPages: args.includes('--fix-pages'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles en Fase 0:');
@@ -69,6 +78,9 @@ async function main() {
       );
       console.log(
         '  score-commitments    Recalcula puntuación y nivel de relevancia heurística ([--force-manual])',
+      );
+      console.log(
+        '  verify-quotes        Verifica citas literales contra los PDFs archivados ([--party=...] [--fix-pages])',
       );
       console.log(
         '                       Opciones: --party=<slug> --from-page=<n> --limit-pages=<n> --model=<modelo> --provider=<ollama|openai-compatible|gemini> --skip-embeddings --dry-run',

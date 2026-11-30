@@ -7,6 +7,7 @@ import {
   ExtractedBatchSchema,
   normalizeForDedup,
 } from './extract-manifesto.js';
+import { normalizePdfText, verifyQuoteInPdfPages } from './verify-quotes.js';
 
 describe('extractBestPdfUrlFromHtml', () => {
   it('prioriza enlaces al programa electoral completo sobre avisos legales', () => {
@@ -113,5 +114,48 @@ describe('scoreCommitmentRelevance', () => {
     });
     assert.equal(scored.importanceLevel, 'low');
     assert.ok(scored.relevanceScore < 45);
+  });
+});
+
+describe('verifyQuoteInPdfPages', () => {
+  const pages = [
+    normalizePdfText('Índice general del programa electoral 2026.'),
+    normalizePdfText(
+      'Derogaremos la Ley 18/2013 que reconoce y protege la tauromaquia como pa- trimonio cultural.',
+    ),
+    normalizePdfText(
+      'Reduir del 10 % al 5 % l’IVA de l’habitatge habitual d’obra nova i d’autopromoció.',
+    ),
+  ];
+
+  it('verifica citas literales deshaciendo particiones con guión de PDF', () => {
+    const res = verifyQuoteInPdfPages(
+      'Derogaremos la Ley 18/2013 que reconoce y protege la tauromaquia como patrimonio cultural.',
+      2,
+      pages,
+    );
+    assert.equal(res.status, 'verified');
+    assert.equal(res.matchedPage, 2);
+    assert.equal(res.similarity, 1);
+  });
+
+  it('detecta citas literales que aparecen en otra página (page_mismatch)', () => {
+    const res = verifyQuoteInPdfPages(
+      'Reduir del 10 % al 5 % l’IVA de l’habitatge habitual d’obra nova',
+      2,
+      pages,
+    );
+    assert.equal(res.status, 'page_mismatch');
+    assert.equal(res.matchedPage, 3);
+  });
+
+  it('marca como unverified una cita inexistente en el PDF', () => {
+    const res = verifyQuoteInPdfPages(
+      'Construiremos una estación espacial orbital antes de 2028.',
+      2,
+      pages,
+    );
+    assert.equal(res.status, 'unverified');
+    assert.ok(res.similarity < 0.8);
   });
 });

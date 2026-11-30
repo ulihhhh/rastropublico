@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  validateApproveByFilterBody,
   validateBulkDecisionBody,
   validateReviewDecisionBody,
   verifyAdminToken,
@@ -93,5 +94,27 @@ describe('validateBulkDecisionBody', () => {
     assert.equal(validateBulkDecisionBody({ action: 'edit', ids: [1] }).ok, false);
     assert.equal(validateBulkDecisionBody({ action: 'approve', ids: [] }).ok, false);
     assert.equal(validateBulkDecisionBody({ action: 'reject', ids: [-1] }).ok, false);
+  });
+});
+
+describe('validateApproveByFilterBody', () => {
+  it('exige quoteStatus="verified" para aprobar masivamente por filtro', () => {
+    assert.equal(validateApproveByFilterBody({ party: 'pp' }).ok, false);
+    assert.equal(validateApproveByFilterBody({ quoteStatus: 'partial' }).ok, false);
+  });
+
+  it('acepta filtros válidos cuando quoteStatus es verified', () => {
+    const res = validateApproveByFilterBody({
+      quoteStatus: 'verified',
+      party: 'pp',
+      minConfidence: 0.9,
+      importance: 'high',
+    });
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.equal(res.value.quoteStatus, 'verified');
+      assert.equal(res.value.party, 'pp');
+      assert.equal(res.value.minConfidence, 0.9);
+    }
   });
 });

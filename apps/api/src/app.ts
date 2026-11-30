@@ -40,8 +40,21 @@ export interface BulkReviewDecisionInput {
   reviewerNotes?: string;
 }
 
+export interface ApproveByFilterInput {
+  party?: string;
+  policyArea?: string;
+  actionType?: string;
+  importance?: string;
+  quoteStatus?: string;
+  minConfidence?: number;
+  maxConfidence?: number;
+  q?: string;
+  reviewerNotes?: string;
+}
+
 const VALID_ACTIONS = new Set<ReviewDecisionAction>(['approve', 'edit', 'reject']);
 const VALID_IMPORTANCE = new Set<ImportanceLevel>(['high', 'medium', 'low']);
+const VALID_QUOTE_STATUSES = new Set(['verified', 'page_mismatch', 'partial', 'unverified', 'pending']);
 
 export function verifyAdminToken(
   expectedToken: string | undefined,
@@ -158,6 +171,48 @@ export function validateBulkDecisionBody(
   return { ok: true, value: { ids, action: raw.action, reviewerNotes } };
 }
 
+export function validateApproveByFilterBody(
+  body: unknown,
+): { ok: true; value: ApproveByFilterInput } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object') {
+    return { ok: false, error: 'El cuerpo debe ser un objeto JSON' };
+  }
+  const raw = body as Record<string, unknown>;
+  const quoteStatus = typeof raw.quoteStatus === 'string' ? raw.quoteStatus.trim() : '';
+  if (quoteStatus !== 'verified') {
+    return {
+      ok: false,
+      error: 'La aprobación masiva por filtro requiere quoteStatus="verified" (cita verificada en PDF)',
+    };
+  }
+  const out: ApproveByFilterInput = { quoteStatus: 'verified' };
+  if (typeof raw.party === 'string' && raw.party.trim() && raw.party !== 'all') {
+    out.party = raw.party.trim();
+  }
+  if (typeof raw.policyArea === 'string' && raw.policyArea.trim() && raw.policyArea !== 'all') {
+    out.policyArea = raw.policyArea.trim();
+  }
+  if (typeof raw.actionType === 'string' && raw.actionType.trim() && raw.actionType !== 'all') {
+    out.actionType = raw.actionType.trim();
+  }
+  if (typeof raw.importance === 'string' && raw.importance.trim() && raw.importance !== 'all') {
+    out.importance = raw.importance.trim();
+  }
+  if (typeof raw.minConfidence === 'number' && Number.isFinite(raw.minConfidence)) {
+    out.minConfidence = Math.max(0, Math.min(1, raw.minConfidence));
+  }
+  if (typeof raw.maxConfidence === 'number' && Number.isFinite(raw.maxConfidence)) {
+    out.maxConfidence = Math.max(0, Math.min(1, raw.maxConfidence));
+  }
+  if (typeof raw.q === 'string' && raw.q.trim()) {
+    out.q = raw.q.trim().slice(0, 200);
+  }
+  if (typeof raw.reviewerNotes === 'string' && raw.reviewerNotes.trim()) {
+    out.reviewerNotes = raw.reviewerNotes.trim().slice(0, 2000);
+  }
+  return { ok: true, value: out };
+}
+
 function isAuthorizedAdmin(c: Context): boolean {
   return verifyAdminToken(
     process.env.ADMIN_API_TOKEN,
@@ -240,6 +295,7 @@ export function createApp() {
         total: sql<number>`count(*)::int`,
         published: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.reviewStatus} = 'published')::int`,
         highImportance: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
+        quoteVerified: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.quoteVerificationStatus} = 'verified')::int`,
       })
       .from(manifestoCommitments);
 
@@ -258,6 +314,7 @@ export function createApp() {
         commitmentsCount: commitmentStats?.total ?? 0,
         commitmentsPublishedCount: commitmentStats?.published ?? 0,
         commitmentsHighCount: commitmentStats?.highImportance ?? 0,
+        commitmentsQuoteVerifiedCount: commitmentStats?.quoteVerified ?? 0,
         sourcesCount: sourceRows.length,
         pendingReviewsCount: pendingReviewsTotal ?? pendingReviews.length,
         adminAuthRequired: Boolean(process.env.ADMIN_API_TOKEN?.trim()),
@@ -304,6 +361,7 @@ export function createApp() {
     const policyArea = c.req.query('policyArea')?.trim();
     const actionType = c.req.query('actionType')?.trim();
     const importance = c.req.query('importance')?.trim();
+    const quoteStatus = c.req.query('quoteStatus')?.trim();
     const reviewStatus = c.req.query('reviewStatus')?.trim() ?? 'all';
     const q = c.req.query('q')?.trim();
     const sort = c.req.query('sort')?.trim() ?? 'relevance_desc';
@@ -322,6 +380,9 @@ export function createApp() {
     }
     if (importance && importance !== 'all') {
       conditions.push(eq(manifestoCommitments.importanceLevel, importance));
+    }
+    if (quoteStatus && quoteStatus !== 'all' && VALID_QUOTE_STATUSES.has(quoteStatus)) {
+      conditions.push(eq(manifestoCommitments.quoteVerificationStatus, quoteStatus));
     }
     if (reviewStatus && reviewStatus !== 'all') {
       conditions.push(eq(manifestoCommitments.reviewStatus, reviewStatus));
@@ -369,6 +430,8 @@ export function createApp() {
           relevanceScore: manifestoCommitments.relevanceScore,
           importanceLevel: manifestoCommitments.importanceLevel,
           relevanceMeta: manifestoCommitments.relevanceMeta,
+          quoteVerificationStatus: manifestoCommitments.quoteVerificationStatus,
+          quoteVerificationMeta: manifestoCommitments.quoteVerificationMeta,
           createdAt: manifestoCommitments.createdAt,
           updatedAt: manifestoCommitments.updatedAt,
         })
@@ -401,6 +464,7 @@ export function createApp() {
     const policyArea = c.req.query('policyArea')?.trim();
     const actionType = c.req.query('actionType')?.trim();
     const importance = c.req.query('importance')?.trim();
+    const quoteStatus = c.req.query('quoteStatus')?.trim();
     const q = c.req.query('q')?.trim();
     const minConfRaw = c.req.query('minConfidence')?.trim();
     const maxConfRaw = c.req.query('maxConfidence')?.trim();
@@ -426,6 +490,9 @@ export function createApp() {
     }
     if (importance && importance !== 'all') {
       conditions.push(eq(manifestoCommitments.importanceLevel, importance));
+    }
+    if (quoteStatus && quoteStatus !== 'all' && VALID_QUOTE_STATUSES.has(quoteStatus)) {
+      conditions.push(eq(manifestoCommitments.quoteVerificationStatus, quoteStatus));
     }
     if (minConfRaw && Number.isFinite(Number(minConfRaw))) {
       conditions.push(gte(aiReviewQueue.confidence, Number(minConfRaw).toFixed(3)));
@@ -480,6 +547,8 @@ export function createApp() {
           relevanceScore: manifestoCommitments.relevanceScore,
           importanceLevel: manifestoCommitments.importanceLevel,
           relevanceMeta: manifestoCommitments.relevanceMeta,
+          quoteVerificationStatus: manifestoCommitments.quoteVerificationStatus,
+          quoteVerificationMeta: manifestoCommitments.quoteVerificationMeta,
         })
         .from(aiReviewQueue)
         .leftJoin(
@@ -578,6 +647,92 @@ export function createApp() {
       action,
       targetReviewStatus,
     });
+  });
+
+  app.post('/api/admin/review-queue/approve-by-filter', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+
+    const parsed = validateApproveByFilterBody(rawBody);
+    if (!parsed.ok) {
+      return c.json({ ok: false, error: parsed.error }, 400);
+    }
+
+    const f = parsed.value;
+    const conditions: SQL[] = [
+      eq(aiReviewQueue.status, 'pending'),
+      eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
+      eq(manifestoCommitments.quoteVerificationStatus, 'verified'),
+    ];
+    if (f.party) conditions.push(eq(parties.slug, f.party));
+    if (f.policyArea) conditions.push(eq(manifestoCommitments.policyArea, f.policyArea));
+    if (f.actionType) conditions.push(eq(manifestoCommitments.actionType, f.actionType));
+    if (f.importance) conditions.push(eq(manifestoCommitments.importanceLevel, f.importance));
+    if (f.minConfidence !== undefined) {
+      conditions.push(gte(aiReviewQueue.confidence, f.minConfidence.toFixed(3)));
+    }
+    if (f.maxConfidence !== undefined) {
+      conditions.push(lte(aiReviewQueue.confidence, f.maxConfidence.toFixed(3)));
+    }
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      const searchCond = or(
+        ilike(manifestoCommitments.summary, pattern),
+        ilike(manifestoCommitments.verbatimQuote, pattern),
+        ilike(manifestoCommitments.code, pattern),
+      );
+      if (searchCond) conditions.push(searchCond);
+    }
+
+    const now = new Date();
+    const note =
+      f.reviewerNotes ?? 'Aprobado por filtro tras verificación literal de cita en PDF';
+
+    const updatedCount = await db.transaction(async (tx) => {
+      const matches = await tx
+        .select({
+          queueId: aiReviewQueue.id,
+          commitmentId: manifestoCommitments.id,
+        })
+        .from(aiReviewQueue)
+        .innerJoin(manifestoCommitments, eq(aiReviewQueue.targetId, manifestoCommitments.id))
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(and(...conditions));
+
+      if (matches.length === 0) return 0;
+
+      const queueIds = matches.map((m) => m.queueId);
+      const commitmentIds = matches.map((m) => m.commitmentId);
+
+      await tx
+        .update(aiReviewQueue)
+        .set({
+          status: 'approved',
+          reviewerNotes: note,
+          reviewedAt: now,
+        })
+        .where(inArray(aiReviewQueue.id, queueIds));
+
+      await tx
+        .update(manifestoCommitments)
+        .set({
+          reviewStatus: 'published',
+          updatedAt: now,
+        })
+        .where(inArray(manifestoCommitments.id, commitmentIds));
+
+      return matches.length;
+    });
+
+    return c.json({ ok: true, updatedCount });
   });
 
   app.post('/api/admin/review-queue/:id/decision', async (c) => {

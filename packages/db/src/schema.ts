@@ -106,6 +106,10 @@ export const manifestoCommitments = pgTable(
       .$type<{ reasons: string[]; source: 'heuristic' | 'ai' | 'manual' }>()
       .default({ reasons: [], source: 'heuristic' })
       .notNull(),
+    quoteVerificationStatus: text('quote_verification_status').notNull().default('pending'), // pending | verified | page_mismatch | partial | unverified
+    quoteVerificationMeta: jsonb('quote_verification_meta')
+      .$type<{ matchedPage: number | null; similarity: number; checkedAt: string; note?: string } | null>()
+      .default(null),
     embedding: vector('embedding', { dimensions: 768 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -115,6 +119,7 @@ export const manifestoCommitments = pgTable(
     index('commitments_area_idx').on(t.policyArea),
     index('commitments_review_idx').on(t.reviewStatus),
     index('commitments_relevance_idx').on(t.relevanceScore, t.importanceLevel),
+    index('commitments_quote_verify_idx').on(t.quoteVerificationStatus),
   ],
 );
 

@@ -1,8 +1,21 @@
 export type ImportanceLevel = 'high' | 'medium' | 'low';
+export type QuoteVerificationStatus =
+  | 'pending'
+  | 'verified'
+  | 'page_mismatch'
+  | 'partial'
+  | 'unverified';
 
 export interface RelevanceMeta {
   reasons: string[];
   source: 'heuristic' | 'ai' | 'manual';
+}
+
+export interface QuoteVerificationMeta {
+  matchedPage: number | null;
+  similarity: number;
+  checkedAt: string;
+  note?: string;
 }
 
 export interface PartyRow {
@@ -84,6 +97,8 @@ export interface ReviewQueueItem {
   relevanceScore: number | null;
   importanceLevel: ImportanceLevel | null;
   relevanceMeta: RelevanceMeta | null;
+  quoteVerificationStatus: QuoteVerificationStatus | null;
+  quoteVerificationMeta: QuoteVerificationMeta | null;
 }
 
 export interface CommitmentRow {
@@ -106,6 +121,8 @@ export interface CommitmentRow {
   relevanceScore: number;
   importanceLevel: ImportanceLevel;
   relevanceMeta: RelevanceMeta;
+  quoteVerificationStatus: QuoteVerificationStatus;
+  quoteVerificationMeta: QuoteVerificationMeta | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -126,6 +143,7 @@ export interface OverviewResponse {
     commitmentsCount: number;
     commitmentsPublishedCount: number;
     commitmentsHighCount: number;
+    commitmentsQuoteVerifiedCount: number;
     sourcesCount: number;
     pendingReviewsCount: number;
     adminAuthRequired: boolean;
@@ -150,6 +168,7 @@ export async function fetchCommitments(filters: {
   policyArea?: string;
   actionType?: string;
   importance?: string;
+  quoteStatus?: string;
   reviewStatus?: string;
   q?: string;
   sort?: string;
@@ -166,6 +185,9 @@ export async function fetchCommitments(filters: {
   }
   if (filters.importance && filters.importance !== 'all') {
     params.set('importance', filters.importance);
+  }
+  if (filters.quoteStatus && filters.quoteStatus !== 'all') {
+    params.set('quoteStatus', filters.quoteStatus);
   }
   if (filters.reviewStatus && filters.reviewStatus !== 'all') {
     params.set('reviewStatus', filters.reviewStatus);
@@ -189,6 +211,7 @@ export async function fetchReviewQueue(filters: {
   policyArea?: string;
   actionType?: string;
   importance?: string;
+  quoteStatus?: string;
   confidenceBand?: string;
   q?: string;
   sort?: string;
@@ -209,6 +232,9 @@ export async function fetchReviewQueue(filters: {
   }
   if (filters.importance && filters.importance !== 'all') {
     params.set('importance', filters.importance);
+  }
+  if (filters.quoteStatus && filters.quoteStatus !== 'all') {
+    params.set('quoteStatus', filters.quoteStatus);
   }
   if (filters.confidenceBand === 'low') {
     params.set('maxConfidence', '0.80');
@@ -282,6 +308,46 @@ export async function submitBulkReviewDecision(input: {
   if (!res.ok) {
     const errJson = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errJson.error ?? `Error al aplicar decisión en lote (${res.status})`);
+  }
+  return (await res.json()) as { updatedCount: number };
+}
+
+export async function submitApproveByFilter(input: {
+  party?: string;
+  policyArea?: string;
+  actionType?: string;
+  importance?: string;
+  quoteStatus: 'verified';
+  confidenceBand?: string;
+  q?: string;
+  reviewerNotes?: string;
+  adminToken?: string;
+}): Promise<{ updatedCount: number }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (input.adminToken?.trim()) {
+    headers.Authorization = `Bearer ${input.adminToken.trim()}`;
+  }
+  const body: Record<string, unknown> = {
+    quoteStatus: input.quoteStatus,
+    party: input.party,
+    policyArea: input.policyArea,
+    actionType: input.actionType,
+    importance: input.importance,
+    q: input.q,
+    reviewerNotes: input.reviewerNotes,
+  };
+  if (input.confidenceBand === 'low') body.maxConfidence = 0.8;
+  else if (input.confidenceBand === 'high85') body.minConfidence = 0.85;
+  else if (input.confidenceBand === 'high90') body.minConfidence = 0.9;
+
+  const res = await fetch('/api/admin/review-queue/approve-by-filter', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errJson.error ?? `Error al aprobar por filtro (${res.status})`);
   }
   return (await res.json()) as { updatedCount: number };
 }

@@ -3,11 +3,14 @@ import {
   fetchCommitments,
   fetchOverview,
   fetchReviewQueue,
+  submitApproveByFilter,
   submitBulkReviewDecision,
   submitReviewDecision,
   type CommitmentRow,
   type ImportanceLevel,
   type OverviewResponse,
+  type QuoteVerificationMeta,
+  type QuoteVerificationStatus,
   type ReviewQueueItem,
 } from './api';
 
@@ -121,6 +124,43 @@ function ImportanceBadge({
   );
 }
 
+function QuoteBadge({
+  status,
+  meta,
+}: {
+  status: QuoteVerificationStatus | null | undefined;
+  meta: QuoteVerificationMeta | null | undefined;
+}) {
+  if (!status || status === 'pending') return null;
+  if (status === 'verified') {
+    return (
+      <span className="badge ok" title={meta?.note ?? 'Cita verificada literalmente en el PDF'}>
+        ✓ Cita en PDF
+      </span>
+    );
+  }
+  if (status === 'page_mismatch') {
+    return (
+      <span className="badge warn" title={meta?.note ?? 'Cita literal encontrada en otra página'}>
+        Cita en pág. {meta?.matchedPage ?? '?'}
+      </span>
+    );
+  }
+  if (status === 'partial') {
+    const pct = meta ? `${Math.round(meta.similarity * 100)} %` : '';
+    return (
+      <span className="badge warn" title={meta?.note ?? 'Coincidencia parcial contra el PDF'}>
+        Coincidencia {pct}
+      </span>
+    );
+  }
+  return (
+    <span className="badge err" title={meta?.note ?? 'Cita no localizada en el PDF'}>
+      Cita no verificada
+    </span>
+  );
+}
+
 interface ReviewCardProps {
   item: ReviewQueueItem;
   busy: boolean;
@@ -230,6 +270,7 @@ function ReviewCard({
           reasons={reasons}
           source={item.relevanceMeta?.source}
         />
+        <QuoteBadge status={item.quoteVerificationStatus} meta={item.quoteVerificationMeta} />
         <span className="badge muted">{POLICY_AREA_LABELS[policyArea] ?? policyArea}</span>
         <span className="badge muted">{ACTION_TYPE_LABELS[actionType] ?? actionType}</span>
         {pageNumber && <span className="muted">Pág. {pageNumber}</span>}
@@ -420,6 +461,7 @@ export function App() {
   const [areaFilter, setAreaFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
   const [importanceFilter, setImportanceFilter] = useState('all');
+  const [quoteStatusFilter, setQuoteStatusFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortFilter, setSortFilter] = useState('relevance_desc');
   const [searchQuery, setSearchQuery] = useState('');
@@ -430,9 +472,11 @@ export function App() {
   const [queueArea, setQueueArea] = useState('all');
   const [queueAction, setQueueAction] = useState('all');
   const [queueImportance, setQueueImportance] = useState('all');
+  const [queueQuoteStatus, setQueueQuoteStatus] = useState('all');
   const [queueConfidence, setQueueConfidence] = useState('all');
   const [queueSort, setQueueSort] = useState('relevance_desc');
   const [queueQuery, setQueueQuery] = useState('');
+  const [queuePageSize, setQueuePageSize] = useState(QUEUE_PAGE_SIZE);
   const [queueOffset, setQueueOffset] = useState(0);
   const [queueTotal, setQueueTotal] = useState(0);
   const [queueItems, setQueueItems] = useState<ReviewQueueItem[]>([]);
@@ -467,6 +511,7 @@ export function App() {
         policyArea: areaFilter,
         actionType: actionFilter,
         importance: importanceFilter,
+        quoteStatus: quoteStatusFilter,
         reviewStatus: statusFilter,
         q: searchQuery,
         sort: sortFilter,
@@ -485,6 +530,7 @@ export function App() {
     areaFilter,
     actionFilter,
     importanceFilter,
+    quoteStatusFilter,
     statusFilter,
     searchQuery,
     sortFilter,
@@ -500,10 +546,11 @@ export function App() {
         policyArea: queueArea,
         actionType: queueAction,
         importance: queueImportance,
+        quoteStatus: queueQuoteStatus,
         confidenceBand: queueConfidence,
         q: queueQuery,
         sort: queueSort,
-        limit: QUEUE_PAGE_SIZE,
+        limit: queuePageSize,
         offset: queueOffset,
       });
       setQueueItems(res.data);
@@ -525,9 +572,11 @@ export function App() {
     queueArea,
     queueAction,
     queueImportance,
+    queueQuoteStatus,
     queueConfidence,
     queueQuery,
     queueSort,
+    queuePageSize,
     queueOffset,
   ]);
 
@@ -595,6 +644,42 @@ export function App() {
           action === 'approve'
             ? `${res.updatedCount} propuestas aprobadas y publicadas en lote.`
             : `${res.updatedCount} propuestas rechazadas en lote.`,
+      });
+      await Promise.all([loadOverview(), loadQueue()]);
+    } catch (err) {
+      setQueueFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleApproveByFilter = async () => {
+    if (queueStatus !== 'pending' || queueQuoteStatus !== 'verified' || queueTotal === 0) return;
+    const confirmed = window.confirm(
+      `¿Aprobar y publicar las ${queueTotal.toLocaleString('es-ES')} propuestas pendientes que cumplen el filtro actual (todas con cita verificada literalmente en el PDF)?`,
+    );
+    if (!confirmed) return;
+
+    setBulkBusy(true);
+    setQueueFeedback(null);
+    try {
+      const res = await submitApproveByFilter({
+        party: queueParty,
+        policyArea: queueArea,
+        actionType: queueAction,
+        importance: queueImportance,
+        quoteStatus: 'verified',
+        confidenceBand: queueConfidence,
+        q: queueQuery,
+        adminToken,
+      });
+      setQueueOffset(0);
+      setQueueFeedback({
+        tone: 'ok',
+        text: `${res.updatedCount.toLocaleString('es-ES')} propuestas aprobadas y publicadas tras verificación literal de cita en PDF.`,
       });
       await Promise.all([loadOverview(), loadQueue()]);
     } catch (err) {
@@ -753,7 +838,7 @@ export function App() {
                 <strong className="kpi-value">{data.stats.commitmentsCount}</strong>
                 <span className="kpi-sub">
                   {data.stats.commitmentsPublishedCount} publicados ·{' '}
-                  {data.stats.commitmentsHighCount} relevancia alta
+                  {data.stats.commitmentsQuoteVerifiedCount} citas verificadas
                 </span>
               </article>
               <article className="kpi">
@@ -994,6 +1079,22 @@ export function App() {
 
                   <select
                     className="select"
+                    aria-label="Filtrar por verificación de cita"
+                    value={quoteStatusFilter}
+                    onChange={(e) => {
+                      setQuoteStatusFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las citas</option>
+                    <option value="verified">✓ Cita verificada en PDF</option>
+                    <option value="page_mismatch">Página distinta</option>
+                    <option value="partial">Coincidencia parcial</option>
+                    <option value="unverified">Cita no verificada</option>
+                  </select>
+
+                  <select
+                    className="select"
                     aria-label="Filtrar por estado"
                     value={statusFilter}
                     onChange={(e) => {
@@ -1061,6 +1162,10 @@ export function App() {
                                 score={c.relevanceScore}
                                 reasons={c.relevanceMeta?.reasons}
                                 source={c.relevanceMeta?.source}
+                              />
+                              <QuoteBadge
+                                status={c.quoteVerificationStatus}
+                                meta={c.quoteVerificationMeta}
                               />
                               <span className="badge muted">
                                 {POLICY_AREA_LABELS[c.policyArea] ?? c.policyArea}
@@ -1238,6 +1343,22 @@ export function App() {
 
                   <select
                     className="select"
+                    aria-label="Filtrar cola por verificación de cita"
+                    value={queueQuoteStatus}
+                    onChange={(e) => {
+                      setQueueQuoteStatus(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las citas</option>
+                    <option value="verified">✓ Cita verificada en PDF</option>
+                    <option value="page_mismatch">Página distinta</option>
+                    <option value="partial">Coincidencia parcial</option>
+                    <option value="unverified">Cita no verificada</option>
+                  </select>
+
+                  <select
+                    className="select"
                     aria-label="Filtrar cola por confianza"
                     value={queueConfidence}
                     onChange={(e) => {
@@ -1266,6 +1387,20 @@ export function App() {
                     <option value="confidence_desc">Mayor confianza primero</option>
                     <option value="page_asc">Orden de programa (pág.)</option>
                     <option value="recent">Más recientes</option>
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Elementos por página"
+                    value={queuePageSize}
+                    onChange={(e) => {
+                      setQueuePageSize(Number(e.target.value));
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value={25}>25 / pág.</option>
+                    <option value={50}>50 / pág.</option>
+                    <option value={100}>100 / pág.</option>
                   </select>
 
                   <input
@@ -1329,6 +1464,18 @@ export function App() {
                               </button>
                             </>
                           )}
+                          {queueStatus === 'pending' &&
+                            queueQuoteStatus === 'verified' &&
+                            queueTotal > 0 && (
+                              <button
+                                type="button"
+                                className="btn accent"
+                                disabled={bulkBusy}
+                                onClick={() => void handleApproveByFilter()}
+                              >
+                                Aprobar todo el filtro ({queueTotal.toLocaleString('es-ES')})
+                              </button>
+                            )}
                         </>
                       )}
                     </div>
@@ -1380,7 +1527,7 @@ export function App() {
                           className="btn"
                           disabled={queueOffset === 0}
                           onClick={() =>
-                            setQueueOffset((prev) => Math.max(0, prev - QUEUE_PAGE_SIZE))
+                            setQueueOffset((prev) => Math.max(0, prev - queuePageSize))
                           }
                         >
                           ← Anterior
@@ -1389,7 +1536,7 @@ export function App() {
                           type="button"
                           className="btn"
                           disabled={queueOffset + queueItems.length >= queueTotal}
-                          onClick={() => setQueueOffset((prev) => prev + QUEUE_PAGE_SIZE)}
+                          onClick={() => setQueueOffset((prev) => prev + queuePageSize)}
                         >
                           Siguiente →
                         </button>

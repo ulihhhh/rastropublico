@@ -7,6 +7,11 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Verificador determinista de citas contra PDF (`verify-quotes`):**
+  - Nuevas columnas `quote_verification_status` (`verified`, `page_mismatch`, `partial`, `unverified`, `pending`) y `quote_verification_meta` en `manifesto_commitments` (migración `packages/db/migrations/0002_add_quote_verification.sql`).
+  - Worker `packages/workers/src/jobs/verify-quotes.ts` (deshace guiones de salto de línea de PDF, verifica coincidencia literal por página/cruce de página/resto del PDF y similitud de bigramas, con `--fix-pages`): **2.758/2.772 citas verificadas literalmente (99,49 %)** y solo 14 marcadas como `unverified`.
+  - Nuevo endpoint `POST /api/admin/review-queue/approve-by-filter` (exige `quoteStatus="verified"` como salvaguarda), filtro e insignias de verificación de cita en *Compromisos* y *Curación IA*, selector de tamaño de página (`25/50/100`) y botón «Aprobar todo el filtro (N)» con confirmación explícita.
+  - 5 nuevos tests unitarios (total: 22 tests pasando).
 - **Ranking híbrido de relevancia e importancia (`@rastropublico/db` + workers):**
   - Nuevas columnas `relevance_score` (0–100), `importance_level` (`high` / `medium` / `low`) y `relevance_meta` (`reasons`, `source: heuristic | ai | manual`) en `manifesto_commitments` (migración `packages/db/migrations/0001_add_commitment_relevance.sql`).
   - Motor determinista explicable `scoreCommitmentRelevance` en `packages/db/src/relevance.ts` + job `score-commitments` (534 Alta, 1.678 Media, 560 Baja sobre los 2.772 compromisos).
