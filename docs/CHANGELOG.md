@@ -7,6 +7,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Primera extracción completa de referencia (2.772 compromisos del 29-N)** sobre los 6 programas archivados (PP: 344, PSOE: 486, Vox: 153, Frente Amplio: 965, Junts: 713, Coalición Canaria: 111) respaldada en `docs/programas/2026-11-29/commitments-29n-draft.json` e importada a PostgreSQL (`manifesto_commitments` + `ai_review_queue`).
+- **Taxonomía afinada (17 áreas):** añadida `administracion_publica` en `extract-manifesto.ts` y `apps/web/src/App.tsx`, junto con definiciones explícitas por área en el prompt de extracción.
+- **Worker `import-commitments`** (`packages/workers/src/jobs/import-commitments.ts`): importación validada con Zod, deduplicación, reemplazo opcional de borradores (`--replace-drafts`) y registro en `ingestion_runs`.
+- **Arranque unificado local (`npm run dev`):** añadido `scripts/dev.mjs` para lanzar API (`:3001`) y Web (`:5173`) conjuntamente desde una sola terminal.
 - **Línea base completa de 350 escaños (29-N 2026)** en `packages/db/src/seed.ts`: añadidos Adelante Andalucía (4), Compromís - Front Valencià (3), BNG (3) y Coalición Canaria (2), más votos y porcentaje de UPN-PP y 12 fichas de programas electorales.
 - **Archivo programático ampliado (6/12 archivados):** descargados y verificados con `SHA-256` y conteo exacto de páginas los PDFs oficiales de Frente Amplio (158 págs.), Junts (90 págs.) y Coalición Canaria (23 págs.), además de añadir conteo de páginas a PP (82), PSOE (114) y Vox (66).
 - **Autodetección segura de enlaces PDF y conteo de páginas** (`unpdf`) en `archive-manifestos.ts`, con exclusión de avisos legales/RGPD y convocatorias anteriores.

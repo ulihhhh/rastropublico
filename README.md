@@ -29,8 +29,10 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
    ```bash
    npm run worker -- archive-manifestos
    ```
-5. Arranca la API y la web en dos terminales:
+5. Arranca la API y la web juntos (o en dos terminales):
    ```bash
+   npm run dev       # API http://localhost:3001 + Web http://localhost:5173
+   # O por separado:
    npm run dev:api   # http://localhost:3001
    npm run dev:web   # http://localhost:5173
    ```
@@ -43,6 +45,7 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run db:studio` — abre Drizzle Studio para explorar las tablas
 - `npm run worker -- archive-manifestos` — descarga o indexa PDFs en `docs/programas/2026-11-29/`, cuenta páginas y actualiza `manifest.json` + hashes `SHA-256`
 - `npm run worker -- extract-manifesto --party=pp --from-page=15 --limit-pages=4 --model=qwen3.5:9b --skip-embeddings` — extrae compromisos atómicos de los PDFs archivados y los envía a `ai_review_queue`
+- `npm run worker -- import-commitments --file=docs/programas/2026-11-29/commitments-29n-draft.json --replace-drafts` — importa el dataset de referencia de compromisos validado en PostgreSQL y `ai_review_queue`
 
 ## Documentación
 

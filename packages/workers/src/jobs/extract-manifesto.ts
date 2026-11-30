@@ -17,6 +17,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 export const POLICY_AREAS = [
   'economia_fiscalidad',
+  'administracion_publica',
   'vivienda',
   'empleo_pensiones',
   'sanidad',
@@ -156,11 +157,29 @@ const SYSTEM_PROMPT = `Eres un analista documental neutral para un observatorio 
 Extrae únicamente compromisos electorales CONCRETOS Y VERIFICABLES del fragmento del programa electoral.
 Reglas estrictas:
 - Ignora eslóganes, diagnósticos generales, índices, portadas o críticas a otros partidos sin medida concreta.
+- Guía de áreas (policyArea):
+  - economia_fiscalidad: impuestos (IRPF, IVA, Sociedades), presupuestos, deuda, gasto, subvenciones económicas, pymes, autónomos
+  - administracion_publica: atención ciudadana, cita previa, simplificación burocrática, función pública, evaluación de políticas, transparencia administrativa
+  - vivienda: alquiler, compra, parque público, suelo, urbanismo, ocupación
+  - empleo_pensiones: salarios, SMI, jornada, contratos, paro, Seguridad Social, pensiones
+  - sanidad: hospitales, atención primaria, salud mental, listas de espera, farmacia, profesionales sanitarios
+  - educacion_ciencia: colegios, FP, universidad, becas, I+D+i, cultura y deporte
+  - energia_clima: renovables, nuclear, factura eléctrica, agua, medio ambiente, transición ecológica
+  - justicia_regeneracion: Código Penal, jueces, CGPJ, Fiscalía, corrupción, calidad democrática, ley electoral
+  - territorio_ccaa: financiación autonómica, competencias Estado-CCAA, autogobierno, lengua, Ceuta y Melilla, insularidad
+  - seguridad_defensa: Fuerzas Armadas, Policía, Guardia Civil, seguridad ciudadana, defensa
+  - interior_migracion: fronteras, inmigración, asilo, extranjería
+  - politica_exterior_ue: Unión Europea, diplomacia, cooperación, comercio exterior
+  - igualdad_derechos: igualdad, violencia de género, conciliación, familia, dependencia, derechos civiles, LGTBI
+  - infraestructuras_transporte: trenes, carreteras, puertos, aeropuertos, movilidad, transporte público
+  - agricultura_rural: campo, ganadería, pesca, PAC, reto demográfico, despoblación
+  - digitalizacion_industria: industria, reindustrialización, IA, telecomunicaciones, ciberseguridad, turismo
+  - otros: solo si no encaja en ninguna de las anteriores
 - Cada compromiso debe tener:
   - policyArea: exactamente una de [${POLICY_AREAS.join(', ')}]
   - actionType: exactamente uno de [${ACTION_TYPES.join(', ')}]
   - summary: resumen claro, neutro y verificable en español (1 frase, máx. 240 caracteres)
-  - verbatimQuote: cita literal EXACTA copiada del texto original que respalda el compromiso
+  - verbatimQuote: cita literal EXACTA copiada del texto original (en su idioma original) que respalda el compromiso
   - pageNumber: número entero de página indicado por el marcador [PÁGINA N]
   - confidence: número entre 0 y 1
 - Si no hay compromisos concretos en las páginas dadas, devuelve {"commitments": []}.

@@ -28,6 +28,7 @@ const MANIFESTO_STATUS_LABEL: Record<string, { label: string; tone: string }> = 
 
 const POLICY_AREA_LABELS: Record<string, string> = {
   economia_fiscalidad: 'Economía y fiscalidad',
+  administracion_publica: 'Administración pública',
   vivienda: 'Vivienda',
   empleo_pensiones: 'Empleo y pensiones',
   sanidad: 'Sanidad',

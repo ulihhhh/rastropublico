@@ -4,6 +4,7 @@ import { pool } from '@rastropublico/db';
 import type { AIProviderKind } from './ai/index.js';
 import { runArchiveManifestos } from './jobs/archive-manifestos.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
+import { runImportCommitments } from './jobs/import-commitments.js';
 
 config({ path: path.resolve(import.meta.dirname, '../../../.env') });
 
@@ -39,6 +40,17 @@ async function main() {
     case 'extract-manifesto':
       await runExtractManifesto(parseExtractArgs(args));
       break;
+    case 'import-commitments': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-commitments --file=<ruta.json> [--replace-drafts]');
+      }
+      await runImportCommitments({
+        filePath: fileArg,
+        replaceDrafts: args.includes('--replace-drafts'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles en Fase 0:');

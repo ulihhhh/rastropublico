@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:api": "npm --workspace=@rastropublico/api run dev",
     "dev:web": "npm --workspace=@rastropublico/web run dev",
     "build": "npm --workspace=@rastropublico/db run build && npm --workspace=@rastropublico/api run build && npm --workspace=@rastropublico/workers run build && npm --workspace=@rastropublico/web run build",

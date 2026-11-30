@@ -1,19 +1,19 @@
 # Estado actual — Rastro Público
 
 **Última actualización:** 2026-11-30  
-**Fase activa:** Fase 0 completada a nivel técnico (listo para entrar en Fase 1 — BOE)
+**Fase activa:** Fase 0 completada (con primera extracción completa de referencia de los 6 programas archivados)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-Toda la arquitectura y los flujos de **Fase 0** están implementados y verificados de extremo a extremo:
+Toda la arquitectura y los flujos de **Fase 0** están implementados, verificados y poblados con una primera base completa de referencia:
 
 - `npm test` (12 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
 - La línea base del Congreso refleja **los 350 de 350 escaños** provisionales del 29-N (13 partidos/coaliciones).
-- Hay **6 de 12 programas electorales archivados** con hash `SHA-256` y conteo de páginas exacto (`unpdf`).
-- El worker `extract-manifesto` ya se ha validado contra Ollama local (`qwen3.5:9b`) extrayendo los primeros **33 compromisos reales** del programa del PP (páginas 15–16) en `manifesto_commitments` (`draft_ai`) y `ai_review_queue` (`pending`).
-- La API y el frontend permiten consultar/filtrar compromisos y aprobar, editar en línea o rechazar propuestas en la bandeja *Curación IA* con protección opcional mediante `ADMIN_API_TOKEN`.
+- Hay **6 de 12 programas electorales archivados y extraídos** con hash `SHA-256` y conteo de páginas exacto (`unpdf`), cubriendo **317 de los 350 escaños**.
+- **2.772 compromisos electorales atómicos** extraídos con Antigravity (workflow paralelo de 65 bloques) usando la taxonomía afinada de **17 áreas** (incluida `administracion_publica`), cargados en PostgreSQL (`manifesto_commitments` en `draft_ai` + `ai_review_queue` en `pending`) y respaldados en `docs/programas/2026-11-29/commitments-29n-draft.json`.
+- La API y el frontend permiten consultar/filtrar los 2.772 compromisos y aprobar, editar en línea o rechazar propuestas en la bandeja *Curación IA* con protección opcional mediante `ADMIN_API_TOKEN`.
 
 ---
 
@@ -22,33 +22,33 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados y verificad
 | Componente | Estado | Qué está hecho | Pendiente |
 | :--- | :--- | :--- | :--- |
 | **`packages/db`** | Operativo | 8 tablas en Drizzle (`schema.ts`) con `pgvector` (768 dims). `seed.ts` idempotente con 15 fuentes, 13 partidos (350 escaños) y 12 fichas programáticas. | Actualizar resultados definitivos tras CERA, `roleStatus` tras investidura y pactos de gobierno. |
-| **`packages/workers`** | Operativo (Fase 0) | Jobs `archive-manifestos` (autodetección filtrada + `SHA-256` + conteo de páginas) y `extract-manifesto` (troceado por páginas con `unpdf`, extracción estructurada con Zod, deduplicación, embeddings opcionales y registro en `ai_review_queue` + `ingestion_runs`). 7 tests unitarios. | Lanzar extracción completa sobre los 6 PDFs archivados y descargar `nomic-embed-text` en Ollama si se desean embeddings locales. |
-| **`apps/api`** | Operativo | Hono + adaptador Netlify Functions v2. Endpoints: `/api/health`, `/api/overview`, `/api/parties`, `/api/manifestos`, `/api/commitments` (con filtros y búsqueda), `/api/sources`, `/api/admin/review-queue` y `POST /api/admin/review-queue/:id/decision` (transaccional + `ADMIN_API_TOKEN` con comparación en tiempo constante). 5 tests unitarios. | Endpoints de Fase 1 (`legal_acts` / BOE y cruces con compromisos). |
-| **`apps/web`** | Operativo | React 19 + Vite con 4 KPIs y 5 pestañas: *Resumen 29-N*, *Programas* (con págs.), *Compromisos* (buscador + filtros), *Fuentes oficiales* y *Curación IA* interactiva (editar, aprobar/publicar, rechazar y token de admin). | Vistas públicas de Fase 1 (BOE, comparador entre partidos, cumplimiento). |
+| **`packages/workers`** | Operativo (Fase 0) | Jobs `archive-manifestos` (autodetección filtrada + `SHA-256` + conteo de páginas), `extract-manifesto` (IA configurable con taxonomía de 17 áreas) e `import-commitments` (importación validada con Zod, deduplicación y reemplazo seguro de borradores). 7 tests unitarios. | Generar embeddings `pgvector` (768 dims) para habilitar búsqueda semántica y añadir workers de Fase 1 (BOE). |
+| **`apps/api`** | Operativo | Hono + adaptador Netlify Functions v2. Endpoints: `/api/health`, `/api/overview`, `/api/parties`, `/api/manifestos`, `/api/commitments` (con filtros y búsqueda), `/api/sources`, `/api/admin/review-queue` y `POST /api/admin/review-queue/:id/decision` (transaccional + `ADMIN_API_TOKEN`). 5 tests unitarios. | Endpoints de Fase 1 (`legal_acts` / BOE y cruces con compromisos). |
+| **`apps/web`** | Operativo | React 19 + Vite con 4 KPIs y 5 pestañas: *Resumen 29-N*, *Programas* (con págs.), *Compromisos* (buscador + filtros en 17 áreas), *Fuentes oficiales* y *Curación IA* interactiva. Arranque unificado con `npm run dev` (`scripts/dev.mjs`). | Vistas públicas de Fase 1 (BOE, comparador entre partidos, cumplimiento). |
 | **Despliegue / CI** | Base lista | `netlify.toml` configurado y repositorio público en GitHub (`ulihhhh/rastropublico`). | Añadir workflow de GitHub Actions (test/typecheck/build) y PostgreSQL gestionado para producción. |
 
 ---
 
-## 3. Archivo de programas electorales (`docs/programas/2026-11-29/`)
+## 3. Archivo de programas y compromisos extraídos (`docs/programas/2026-11-29/`)
 
-Última actualización de `manifest.json`: `2026-11-30T15:51:34Z`.
+Última actualización de `manifest.json`: `2026-11-30T15:51:34Z`. Dataset de referencia: `docs/programas/2026-11-29/commitments-29n-draft.json`.
 
-| Partido | Estado | Págs. | Tamaño | SHA-256 (prefijo) | Observaciones |
+| Partido | Estado | Págs. | Compromisos | SHA-256 (prefijo) | Observaciones |
 | :--- | :--- | ---: | ---: | :--- | :--- |
-| **PP** | `archived` | 82 | 11,71 MB | `cea8f2a05227…` | En git. 33 compromisos extraídos de págs. 15–16 (muestra validada). |
-| **PSOE** | `archived` | 114 | 11,43 MB | `e9c834133953…` | En git. Listo para extracción. |
-| **Vox** | `archived` | 66 | 13,86 MB | `065abf6720be…` | En git. Listo para extracción. |
-| **Frente Amplio** | `archived` | 158 | 1,12 MB | `f0534f92cd10…` | En git (`frenteamplio.info/pdf/ProgramaFrenteAmplio.pdf`). |
-| **Junts** | `archived` | 90 | 1,28 MB | `2f9649ca2ac8…` | En git (`tualcentre.cat/app/uploads/2026/11/PROGRAMA-ELECTORAL.pdf`). |
-| **Coalición Canaria** | `archived` | 23 | 66,01 MB | `3c40c0a6e38d…` | Excluido de git por tamaño (>50 MB); hash en `manifest.json` y descargable vía `archive-manifestos`. |
-| **ERC** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa. |
-| **EH Bildu** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa (`posibleegin.ehbildu.eus`). |
-| **Adelante Andalucía** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa (`adelanteandalucia.org`). |
-| **PNV** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa (`eaj-pnv.eus`). |
-| **Compromís** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa (`compromis.net`). |
-| **BNG** | `needs_manual_pdf` | — | — | — | Requiere PDF manual o URL directa (`bng.gal`). |
+| **PP** | `extracted` | 82 | 344 | `cea8f2a05227…` | En git. Extraído completo (9 bloques). |
+| **PSOE** | `extracted` | 114 | 486 | `e9c834133953…` | En git. Extraído completo (13 bloques). |
+| **Vox** | `extracted` | 66 | 153 | `065abf6720be…` | En git. Extraído completo (5 bloques). |
+| **Frente Amplio** | `extracted` | 158 | 965 | `f0534f92cd10…` | En git. Extraído completo (18 bloques). |
+| **Junts** | `extracted` | 90 | 713 | `2f9649ca2ac8…` | En git. Resúmenes en español + citas literales en catalán (16 bloques). |
+| **Coalición Canaria** | `extracted` | 23 | 111 | `3c40c0a6e38d…` | PDF (66 MB) excluido de git; hash en `manifest.json`. Extraído completo (4 bloques). |
+| **ERC** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa. |
+| **EH Bildu** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa (`posibleegin.ehbildu.eus`). |
+| **Adelante Andalucía** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa (`adelanteandalucia.org`). |
+| **PNV** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa (`eaj-pnv.eus`). |
+| **Compromís** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa (`compromis.net`). |
+| **BNG** | `needs_manual_pdf` | — | 0 | — | Requiere PDF manual o URL directa (`bng.gal`). |
 
-**Cobertura actual:** 6 de 12 programas archivados (los 5 mayores grupos estatales/catalanes + Coalición Canaria, cubriendo **317 de los 350 escaños** del Congreso).
+**Cobertura actual:** 6 de 12 programas archivados y extraídos (**2.772 compromisos**, **317 de 350 escaños**).
 
 ---
 
@@ -56,8 +56,8 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados y verificad
 
 - **Fuentes oficiales y fiscalizadoras:** 15.
 - **Partidos (escrutinio provisional 29-N):** 13 formaciones = **350 / 350 escaños**.
-- **Compromisos (`manifesto_commitments`):** 33 (`draft_ai`, 0 `published` todavía).
-- **Cola de revisión IA (`ai_review_queue`):** 33 pendientes (`manifesto_extraction`).
+- **Compromisos (`manifesto_commitments`):** 2.772 (`draft_ai`, 0 `published` todavía).
+- **Cola de revisión IA (`ai_review_queue`):** 2.772 pendientes (`manifesto_extraction`, `antigravity/antigravity-flash-workflow`).
 - **Normas del BOE (`legal_acts`):** 0 (Fase 1).
 
 ---
@@ -66,12 +66,13 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados y verificad
 
 - `npm test`: **12/12 OK** (`@rastropublico/workers`: 7, `@rastropublico/api`: 5).
 - `npm run typecheck`: **OK** en los 4 workspaces.
-- `npm run build`: **OK** en los 4 workspaces (bundle web generado en `apps/web/dist`).
-- Verificación real contra PostgreSQL 18 + Ollama (`qwen3.5:9b`): `db:seed`, `archive-manifestos`, `extract-manifesto` (PP págs. 15–16) y endpoints HTTP de `apps/api/dist/app.js` verificados.
+- `npm run build`: **OK** en los 4 workspaces.
+- Importación real en PostgreSQL 18 verificada (`2.772` compromisos insertados con `import-commitments`).
 
 ---
 
 ## 6. Siguiente hito (Fase 1)
 
-1. Revisar en la pestaña *Curación IA* las propuestas extraídas y lanzar `extract-manifesto` sobre bloques más amplios (con `ollama pull nomic-embed-text` si se quiere activar búsqueda vectorial `pgvector`).
+1. Generar embeddings (`pgvector`) sobre los 2.772 compromisos para activar búsqueda semántica y cruce automático.
 2. Comenzar **Fase 1**: worker de ingesta diaria del BOE (`legal_acts`) y cruce semántico contra `manifesto_commitments`.
+3. Añadir soporte de origen de compromisos más allá de `manifesto_documents` cuando llegue el acuerdo de investidura y compromisos del mandato.
