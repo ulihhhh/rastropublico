@@ -5,6 +5,7 @@ import type { AIProviderKind } from './ai/index.js';
 import { runArchiveManifestos } from './jobs/archive-manifestos.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
+import { runScoreCommitments } from './jobs/score-commitments.js';
 
 config({ path: path.resolve(import.meta.dirname, '../../../.env') });
 
@@ -51,6 +52,9 @@ async function main() {
       });
       break;
     }
+    case 'score-commitments':
+      await runScoreCommitments({ forceManual: args.includes('--force-manual') });
+      break;
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles en Fase 0:');
@@ -59,6 +63,12 @@ async function main() {
       );
       console.log(
         '  extract-manifesto    Extrae compromisos atómicos de PDFs archivados y los envía a ai_review_queue',
+      );
+      console.log(
+        '  import-commitments   Importa un JSON de compromisos validado (--file=... [--replace-drafts])',
+      );
+      console.log(
+        '  score-commitments    Recalcula puntuación y nivel de relevancia heurística ([--force-manual])',
       );
       console.log(
         '                       Opciones: --party=<slug> --from-page=<n> --limit-pages=<n> --model=<modelo> --provider=<ollama|openai-compatible|gemini> --skip-embeddings --dry-run',

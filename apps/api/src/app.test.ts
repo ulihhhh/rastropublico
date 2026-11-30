@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { validateReviewDecisionBody, verifyAdminToken } from './app.js';
+import {
+  validateBulkDecisionBody,
+  validateReviewDecisionBody,
+  verifyAdminToken,
+} from './app.js';
 
 describe('verifyAdminToken', () => {
   it('permite acceso cuando ADMIN_API_TOKEN no está configurado', () => {
@@ -51,5 +55,43 @@ describe('validateReviewDecisionBody', () => {
   it('rechaza acciones desconocidas o cuerpos inválidos', () => {
     assert.equal(validateReviewDecisionBody(null).ok, false);
     assert.equal(validateReviewDecisionBody({ action: 'publish' }).ok, false);
+    assert.equal(
+      validateReviewDecisionBody({ action: 'edit', editedPayload: { importanceLevel: 'urgent' } })
+        .ok,
+      false,
+    );
+  });
+
+  it('acepta edición manual de importanceLevel y relevanceScore', () => {
+    const res = validateReviewDecisionBody({
+      action: 'edit',
+      editedPayload: { importanceLevel: 'high', relevanceScore: 88 },
+    });
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.equal(res.value.editedPayload?.importanceLevel, 'high');
+      assert.equal(res.value.editedPayload?.relevanceScore, 88);
+    }
+  });
+});
+
+describe('validateBulkDecisionBody', () => {
+  it('valida lotes de aprobación/rechazo y deduplica IDs', () => {
+    const res = validateBulkDecisionBody({
+      action: 'approve',
+      ids: [10, 12, 10],
+      reviewerNotes: 'Lote revisado',
+    });
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.deepEqual(res.value.ids, [10, 12]);
+      assert.equal(res.value.action, 'approve');
+    }
+  });
+
+  it('rechaza lotes vacíos, acciones no permitidas o IDs inválidos', () => {
+    assert.equal(validateBulkDecisionBody({ action: 'edit', ids: [1] }).ok, false);
+    assert.equal(validateBulkDecisionBody({ action: 'approve', ids: [] }).ok, false);
+    assert.equal(validateBulkDecisionBody({ action: 'reject', ids: [-1] }).ok, false);
   });
 });

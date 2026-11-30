@@ -7,6 +7,14 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Ranking híbrido de relevancia e importancia (`@rastropublico/db` + workers):**
+  - Nuevas columnas `relevance_score` (0–100), `importance_level` (`high` / `medium` / `low`) y `relevance_meta` (`reasons`, `source: heuristic | ai | manual`) en `manifesto_commitments` (migración `packages/db/migrations/0001_add_commitment_relevance.sql`).
+  - Motor determinista explicable `scoreCommitmentRelevance` en `packages/db/src/relevance.ts` + job `score-commitments` (534 Alta, 1.678 Media, 560 Baja sobre los 2.772 compromisos).
+- **Curación IA avanzada y compromisos con relevancia (`@rastropublico/api` + `@rastropublico/web`):**
+  - Filtros combinables en `/api/admin/review-queue` y `/api/commitments` (partido, área, acción, relevancia, confianza y búsqueda libre), ordenación (mayor/menor relevancia, menor/mayor confianza, página del programa, recientes) y paginación con `total`.
+  - Nuevo endpoint transaccional `POST /api/admin/review-queue/bulk-decision` y selección múltiple en la interfaz para aprobar o rechazar en lote.
+  - Edición manual de `importanceLevel` en la tarjeta de revisión (con marca `manual`), atajos de teclado (`J/K`, `A`, `E`, `R`, `X`) e insignias de relevancia con señales explicables también visibles en la pestaña *Compromisos*.
+  - 5 nuevos tests unitarios (total: 17 tests pasando).
 - **Primera extracción completa de referencia (2.772 compromisos del 29-N)** sobre los 6 programas archivados (PP: 344, PSOE: 486, Vox: 153, Frente Amplio: 965, Junts: 713, Coalición Canaria: 111) respaldada en `docs/programas/2026-11-29/commitments-29n-draft.json` e importada a PostgreSQL (`manifesto_commitments` + `ai_review_queue`).
 - **Taxonomía afinada (17 áreas):** añadida `administracion_publica` en `extract-manifesto.ts` y `apps/web/src/App.tsx`, junto con definiciones explícitas por área en el prompt de extracción.
 - **Worker `import-commitments`** (`packages/workers/src/jobs/import-commitments.ts`): importación validada con Zod, deduplicación, reemplazo opcional de borradores (`--replace-drafts`) y registro en `ingestion_runs`.

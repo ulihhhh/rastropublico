@@ -9,11 +9,11 @@
 
 Toda la arquitectura y los flujos de **Fase 0** están implementados, verificados y poblados con una primera base completa de referencia:
 
-- `npm test` (12 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (17 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
 - La línea base del Congreso refleja **los 350 de 350 escaños** provisionales del 29-N (13 partidos/coaliciones).
 - Hay **6 de 12 programas electorales archivados y extraídos** con hash `SHA-256` y conteo de páginas exacto (`unpdf`), cubriendo **317 de los 350 escaños**.
-- **2.772 compromisos electorales atómicos** extraídos con Antigravity (workflow paralelo de 65 bloques) usando la taxonomía afinada de **17 áreas** (incluida `administracion_publica`), cargados en PostgreSQL (`manifesto_commitments` en `draft_ai` + `ai_review_queue` en `pending`) y respaldados en `docs/programas/2026-11-29/commitments-29n-draft.json`.
-- La API y el frontend permiten consultar/filtrar los 2.772 compromisos y aprobar, editar en línea o rechazar propuestas en la bandeja *Curación IA* con protección opcional mediante `ADMIN_API_TOKEN`.
+- **2.772 compromisos electorales atómicos** extraídos con Antigravity (workflow paralelo de 65 bloques) usando la taxonomía afinada de **17 áreas** (incluida `administracion_publica`), puntuados con el **ranking heurístico explicable** (**534 relevancia alta**, **1.678 media**, **560 baja**), cargados en PostgreSQL (`manifesto_commitments` + `ai_review_queue`) y respaldados en `docs/programas/2026-11-29/commitments-29n-draft.json`.
+- La API y el frontend ofrecen **curación avanzada**: filtros por partido, área, acción, relevancia, confianza y búsqueda; ordenación y paginación; edición manual del nivel de relevancia; aprobación/rechazo en lote (`bulk-decision`) y atajos de teclado (`J/K`, `A`, `E`, `R`, `X`).
 
 ---
 
@@ -64,10 +64,10 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados, verificado
 
 ## 5. Verificaciones ejecutadas
 
-- `npm test`: **12/12 OK** (`@rastropublico/workers`: 7, `@rastropublico/api`: 5).
+- `npm test`: **17/17 OK** (`@rastropublico/workers`: 9, `@rastropublico/api`: 8).
 - `npm run typecheck`: **OK** en los 4 workspaces.
 - `npm run build`: **OK** en los 4 workspaces.
-- Importación real en PostgreSQL 18 verificada (`2.772` compromisos insertados con `import-commitments`).
+- Migración SQL `packages/db/migrations/0001_add_commitment_relevance.sql` y `score-commitments` ejecutados sobre los 2.772 compromisos reales en PostgreSQL 18 (534 Alta, 1.678 Media, 560 Baja).
 
 ---
 

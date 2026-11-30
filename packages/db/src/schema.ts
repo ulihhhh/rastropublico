@@ -99,7 +99,13 @@ export const manifestoCommitments = pgTable(
     verbatimQuote: text('verbatim_quote').notNull(),
     pageNumber: integer('page_number'),
     fulfillmentStatus: text('fulfillment_status').notNull().default('pending'), // pending | in_progress | enacted | partial | contradicted | abandoned
-    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | approved | published
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | approved | published | rejected
+    relevanceScore: integer('relevance_score').notNull().default(50),
+    importanceLevel: text('importance_level').notNull().default('medium'), // high | medium | low
+    relevanceMeta: jsonb('relevance_meta')
+      .$type<{ reasons: string[]; source: 'heuristic' | 'ai' | 'manual' }>()
+      .default({ reasons: [], source: 'heuristic' })
+      .notNull(),
     embedding: vector('embedding', { dimensions: 768 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -108,6 +114,7 @@ export const manifestoCommitments = pgTable(
     index('commitments_party_idx').on(t.partyId),
     index('commitments_area_idx').on(t.policyArea),
     index('commitments_review_idx').on(t.reviewStatus),
+    index('commitments_relevance_idx').on(t.relevanceScore, t.importanceLevel),
   ],
 );
 

@@ -7,6 +7,7 @@ import {
   manifestoCommitments,
   manifestoDocuments,
   parties,
+  scoreCommitmentRelevance,
 } from '@rastropublico/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -144,6 +145,14 @@ export async function runImportCommitments(options: ImportCommitmentsOptions): P
         const code = `${codePrefix}-29N-${String(nextSeq).padStart(4, '0')}`;
         nextSeq += 1;
 
+        const scored = scoreCommitmentRelevance({
+          actionType: item.actionType,
+          policyArea: item.policyArea,
+          summary: item.summary,
+          verbatimQuote: item.verbatimQuote,
+          confidence: item.confidence,
+        });
+
         await db.transaction(async (tx) => {
           const [inserted] = await tx
             .insert(manifestoCommitments)
@@ -158,6 +167,9 @@ export async function runImportCommitments(options: ImportCommitmentsOptions): P
               pageNumber: safePage,
               fulfillmentStatus: 'pending',
               reviewStatus: 'draft_ai',
+              relevanceScore: scored.relevanceScore,
+              importanceLevel: scored.importanceLevel,
+              relevanceMeta: scored.relevanceMeta,
               embedding: null,
             })
             .returning({ id: manifestoCommitments.id });
@@ -176,6 +188,9 @@ export async function runImportCommitments(options: ImportCommitmentsOptions): P
               summary: item.summary,
               verbatimQuote: item.verbatimQuote,
               pageNumber: safePage,
+              relevanceScore: scored.relevanceScore,
+              importanceLevel: scored.importanceLevel,
+              relevanceReasons: scored.relevanceMeta.reasons,
             },
             evidenceCitations: [
               {

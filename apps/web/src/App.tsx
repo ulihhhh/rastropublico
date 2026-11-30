@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchCommitments,
   fetchOverview,
   fetchReviewQueue,
+  submitBulkReviewDecision,
   submitReviewDecision,
   type CommitmentRow,
+  type ImportanceLevel,
   type OverviewResponse,
   type ReviewQueueItem,
 } from './api';
@@ -57,6 +59,12 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   other: 'Otro',
 };
 
+const IMPORTANCE_META: Record<ImportanceLevel, { label: string; cls: string }> = {
+  high: { label: 'Relevancia alta', cls: 'imp-high' },
+  medium: { label: 'Relevancia media', cls: 'imp-medium' },
+  low: { label: 'Relevancia baja', cls: 'imp-low' },
+};
+
 const REVIEW_STATUS_META: Record<string, { label: string; tone: string }> = {
   published: { label: 'Publicado', tone: 'ok' },
   approved: { label: 'Aprobado', tone: 'ok' },
@@ -65,6 +73,9 @@ const REVIEW_STATUS_META: Record<string, { label: string; tone: string }> = {
   pending: { label: 'Pendiente', tone: 'warn' },
   rejected: { label: 'Rechazado', tone: 'err' },
 };
+
+const COMMITMENTS_PAGE_SIZE = 40;
+const QUEUE_PAGE_SIZE = 25;
 
 function formatBytes(bytes: number | null): string {
   if (!bytes) return '—';
@@ -81,9 +92,44 @@ function readNumberField(obj: Record<string, unknown>, key: string): string {
   return typeof val === 'number' && Number.isFinite(val) ? String(val) : '';
 }
 
+function ImportanceBadge({
+  level,
+  score,
+  reasons,
+  source,
+}: {
+  level: ImportanceLevel | null | undefined;
+  score: number | null | undefined;
+  reasons?: string[];
+  source?: string;
+}) {
+  const safeLevel: ImportanceLevel = level === 'high' || level === 'low' ? level : 'medium';
+  const meta = IMPORTANCE_META[safeLevel];
+  const tooltip = [
+    ...(reasons ?? []),
+    source === 'manual' ? 'Ajustado manualmente' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <span className={`badge ${meta.cls}`} title={tooltip || meta.label}>
+      {meta.label}
+      {typeof score === 'number' ? ` · ${score}` : ''}
+      {source === 'manual' ? ' (manual)' : ''}
+    </span>
+  );
+}
+
 interface ReviewCardProps {
   item: ReviewQueueItem;
   busy: boolean;
+  isActive: boolean;
+  isSelected: boolean;
+  editing: boolean;
+  onFocus: () => void;
+  onToggleSelect: () => void;
+  onToggleEdit: () => void;
   onDecision: (input: {
     id: number;
     action: 'approve' | 'edit' | 'reject';
@@ -94,56 +140,108 @@ interface ReviewCardProps {
       summary?: string;
       verbatimQuote?: string;
       pageNumber?: number | null;
+      importanceLevel?: ImportanceLevel;
     };
   }) => Promise<void>;
 }
 
-function ReviewCard({ item, busy, onDecision }: ReviewCardProps) {
+function ReviewCard({
+  item,
+  busy,
+  isActive,
+  isSelected,
+  editing,
+  onFocus,
+  onToggleSelect,
+  onToggleEdit,
+  onDecision,
+}: ReviewCardProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
   const payload = item.proposedPayload ?? {};
   const initialPolicyArea = readStringField(payload, 'policyArea') || 'otros';
   const initialActionType = readStringField(payload, 'actionType') || 'other';
   const initialSummary = readStringField(payload, 'summary');
   const initialQuote = readStringField(payload, 'verbatimQuote');
   const initialPage = readNumberField(payload, 'pageNumber');
+  const initialImportance: ImportanceLevel =
+    item.importanceLevel ??
+    ((readStringField(payload, 'importanceLevel') as ImportanceLevel) || 'medium');
 
   const [policyArea, setPolicyArea] = useState(initialPolicyArea);
   const [actionType, setActionType] = useState(initialActionType);
   const [summary, setSummary] = useState(initialSummary);
   const [verbatimQuote, setVerbatimQuote] = useState(initialQuote);
   const [pageNumber, setPageNumber] = useState(initialPage);
+  const [importanceLevel, setImportanceLevel] = useState<ImportanceLevel>(initialImportance);
   const [reviewerNotes, setReviewerNotes] = useState(item.reviewerNotes ?? '');
-  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (isActive && cardRef.current) {
+      cardRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [isActive]);
 
   const isDirty =
     policyArea !== initialPolicyArea ||
     actionType !== initialActionType ||
     summary !== initialSummary ||
     verbatimQuote !== initialQuote ||
-    pageNumber !== initialPage;
+    pageNumber !== initialPage ||
+    importanceLevel !== initialImportance;
 
   const statusMeta = REVIEW_STATUS_META[item.status] ?? { label: item.status, tone: 'muted' };
-  const partyShortName = readStringField(payload, 'partyShortName');
+  const partyShortName = item.partyShortName ?? readStringField(payload, 'partyShortName');
   const code = readStringField(payload, 'code');
   const confidencePct = item.confidence ? `${Math.round(Number(item.confidence) * 100)} %` : null;
+  const reasons =
+    item.relevanceMeta?.reasons ??
+    (Array.isArray(payload.relevanceReasons)
+      ? (payload.relevanceReasons as string[])
+      : []);
 
   return (
-    <article className="review-card">
+    <article
+      ref={cardRef}
+      className={isActive ? 'review-card active-focus' : 'review-card'}
+      onClick={onFocus}
+    >
       <div className="item-meta">
+        {item.status === 'pending' && (
+          <input
+            type="checkbox"
+            checked={isSelected}
+            aria-label={`Seleccionar propuesta ${code || item.id}`}
+            onChange={(e) => {
+              e.stopPropagation();
+              onToggleSelect();
+            }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
         <span className={`badge ${statusMeta.tone}`}>{statusMeta.label}</span>
+        {item.partyColor && (
+          <span className="swatch" style={{ backgroundColor: item.partyColor, marginRight: 0 }} />
+        )}
         {partyShortName && <strong>{partyShortName}</strong>}
         {code && <code>{code}</code>}
-        <span className="badge muted">
-          {POLICY_AREA_LABELS[policyArea] ?? policyArea}
-        </span>
-        <span className="badge muted">
-          {ACTION_TYPE_LABELS[actionType] ?? actionType}
-        </span>
+        <ImportanceBadge
+          level={importanceLevel}
+          score={item.relevanceScore}
+          reasons={reasons}
+          source={item.relevanceMeta?.source}
+        />
+        <span className="badge muted">{POLICY_AREA_LABELS[policyArea] ?? policyArea}</span>
+        <span className="badge muted">{ACTION_TYPE_LABELS[actionType] ?? actionType}</span>
         {pageNumber && <span className="muted">Pág. {pageNumber}</span>}
         <span className="muted">
           {item.provider}/{item.model}
           {confidencePct ? ` · conf. ${confidencePct}` : ''}
         </span>
       </div>
+
+      {reasons.length > 0 && !editing && (
+        <p className="reasons-line">Señales de relevancia: {reasons.join(' · ')}</p>
+      )}
 
       {!editing ? (
         <>
@@ -153,6 +251,18 @@ function ReviewCard({ item, busy, onDecision }: ReviewCardProps) {
       ) : (
         <div className="review-editor">
           <div className="review-grid">
+            <label className="field">
+              Relevancia
+              <select
+                className="select"
+                value={importanceLevel}
+                onChange={(e) => setImportanceLevel(e.target.value as ImportanceLevel)}
+              >
+                <option value="high">Alta</option>
+                <option value="medium">Media</option>
+                <option value="low">Baja</option>
+              </select>
+            </label>
             <label className="field">
               Área temática
               <select
@@ -258,6 +368,7 @@ function ReviewCard({ item, busy, onDecision }: ReviewCardProps) {
                       summary,
                       verbatimQuote,
                       pageNumber: pageNumber ? Number(pageNumber) : null,
+                      importanceLevel,
                     },
                   })
                 }
@@ -265,12 +376,7 @@ function ReviewCard({ item, busy, onDecision }: ReviewCardProps) {
                 Guardar edición y publicar
               </button>
             )}
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => setEditing((prev) => !prev)}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={onToggleEdit}>
               {editing ? 'Cerrar edición' : 'Editar'}
             </button>
             <button
@@ -305,22 +411,40 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('resumen');
 
-  // Filtros de compromisos
+  // Filtros y paginación de Compromisos
   const [commitments, setCommitments] = useState<CommitmentRow[]>([]);
+  const [commitmentsTotal, setCommitmentsTotal] = useState(0);
+  const [commitmentsOffset, setCommitmentsOffset] = useState(0);
   const [commitmentsLoading, setCommitmentsLoading] = useState(false);
   const [partyFilter, setPartyFilter] = useState('all');
   const [areaFilter, setAreaFilter] = useState('all');
+  const [actionFilter, setActionFilter] = useState('all');
+  const [importanceFilter, setImportanceFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortFilter, setSortFilter] = useState('relevance_desc');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Cola de curación
+  // Filtros, paginación, lotes y atajos de Curación IA
   const [queueStatus, setQueueStatus] = useState('pending');
+  const [queueParty, setQueueParty] = useState('all');
+  const [queueArea, setQueueArea] = useState('all');
+  const [queueAction, setQueueAction] = useState('all');
+  const [queueImportance, setQueueImportance] = useState('all');
+  const [queueConfidence, setQueueConfidence] = useState('all');
+  const [queueSort, setQueueSort] = useState('relevance_desc');
+  const [queueQuery, setQueueQuery] = useState('');
+  const [queueOffset, setQueueOffset] = useState(0);
+  const [queueTotal, setQueueTotal] = useState(0);
   const [queueItems, setQueueItems] = useState<ReviewQueueItem[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueFeedback, setQueueFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(
     null,
   );
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [adminToken, setAdminToken] = useState(
     () => sessionStorage.getItem('rp_admin_token') ?? '',
   );
@@ -338,25 +462,55 @@ export function App() {
   const loadCommitments = useCallback(async () => {
     setCommitmentsLoading(true);
     try {
-      const rows = await fetchCommitments({
+      const res = await fetchCommitments({
         party: partyFilter,
         policyArea: areaFilter,
+        actionType: actionFilter,
+        importance: importanceFilter,
         reviewStatus: statusFilter,
         q: searchQuery,
+        sort: sortFilter,
+        limit: COMMITMENTS_PAGE_SIZE,
+        offset: commitmentsOffset,
       });
-      setCommitments(rows);
+      setCommitments(res.data);
+      setCommitmentsTotal(res.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setCommitmentsLoading(false);
     }
-  }, [partyFilter, areaFilter, statusFilter, searchQuery]);
+  }, [
+    partyFilter,
+    areaFilter,
+    actionFilter,
+    importanceFilter,
+    statusFilter,
+    searchQuery,
+    sortFilter,
+    commitmentsOffset,
+  ]);
 
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
     try {
-      const rows = await fetchReviewQueue(queueStatus);
-      setQueueItems(rows);
+      const res = await fetchReviewQueue({
+        status: queueStatus,
+        party: queueParty,
+        policyArea: queueArea,
+        actionType: queueAction,
+        importance: queueImportance,
+        confidenceBand: queueConfidence,
+        q: queueQuery,
+        sort: queueSort,
+        limit: QUEUE_PAGE_SIZE,
+        offset: queueOffset,
+      });
+      setQueueItems(res.data);
+      setQueueTotal(res.total);
+      setSelectedIds(new Set());
+      setEditingId(null);
+      setActiveIndex((prev) => (res.data.length === 0 ? 0 : Math.min(prev, res.data.length - 1)));
     } catch (err) {
       setQueueFeedback({
         tone: 'error',
@@ -365,7 +519,17 @@ export function App() {
     } finally {
       setQueueLoading(false);
     }
-  }, [queueStatus]);
+  }, [
+    queueStatus,
+    queueParty,
+    queueArea,
+    queueAction,
+    queueImportance,
+    queueConfidence,
+    queueQuery,
+    queueSort,
+    queueOffset,
+  ]);
 
   useEffect(() => {
     void loadOverview();
@@ -392,17 +556,45 @@ export function App() {
     }
   };
 
-  const handleDecision: ReviewCardProps['onDecision'] = async (input) => {
-    setBusyId(input.id);
+  const handleDecision = useCallback<ReviewCardProps['onDecision']>(
+    async (input) => {
+      setBusyId(input.id);
+      setQueueFeedback(null);
+      try {
+        await submitReviewDecision({ ...input, adminToken });
+        setQueueFeedback({
+          tone: 'ok',
+          text:
+            input.action === 'reject'
+              ? `Propuesta #${input.id} rechazada.`
+              : `Propuesta #${input.id} validada y publicada.`,
+        });
+        await Promise.all([loadOverview(), loadQueue()]);
+      } catch (err) {
+        setQueueFeedback({
+          tone: 'error',
+          text: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [adminToken, loadOverview, loadQueue],
+  );
+
+  const handleBulkDecision = async (action: 'approve' | 'reject') => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkBusy(true);
     setQueueFeedback(null);
     try {
-      await submitReviewDecision({ ...input, adminToken });
+      const res = await submitBulkReviewDecision({ ids, action, adminToken });
       setQueueFeedback({
         tone: 'ok',
         text:
-          input.action === 'reject'
-            ? `Propuesta #${input.id} rechazada.`
-            : `Propuesta #${input.id} validada y publicada.`,
+          action === 'approve'
+            ? `${res.updatedCount} propuestas aprobadas y publicadas en lote.`
+            : `${res.updatedCount} propuestas rechazadas en lote.`,
       });
       await Promise.all([loadOverview(), loadQueue()]);
     } catch (err) {
@@ -411,9 +603,88 @@ export function App() {
         text: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      setBusyId(null);
+      setBulkBusy(false);
     }
   };
+
+  const toggleSelectId = useCallback((id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const pendingOnPage = queueItems.filter((i) => i.status === 'pending');
+  const allPendingSelected =
+    pendingOnPage.length > 0 && pendingOnPage.every((i) => selectedIds.has(i.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allPendingSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(pendingOnPage.map((i) => i.id)));
+    }
+  };
+
+  // Atajos de teclado en la pestaña Curación IA
+  useEffect(() => {
+    if (tab !== 'cola') return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (queueItems.length === 0) return;
+
+      const key = event.key.toLowerCase();
+      const activeItem = queueItems[activeIndex];
+
+      if (key === 'j' || key === 'arrowdown') {
+        event.preventDefault();
+        setActiveIndex((prev) => Math.min(prev + 1, queueItems.length - 1));
+      } else if (key === 'k' || key === 'arrowup') {
+        event.preventDefault();
+        setActiveIndex((prev) => Math.max(prev - 1, 0));
+      } else if (key === 'x' && activeItem && activeItem.status === 'pending') {
+        event.preventDefault();
+        toggleSelectId(activeItem.id);
+      } else if (key === 'e' && activeItem) {
+        event.preventDefault();
+        setEditingId((prev) => (prev === activeItem.id ? null : activeItem.id));
+      } else if (
+        key === 'a' &&
+        activeItem &&
+        activeItem.status === 'pending' &&
+        busyId === null &&
+        !bulkBusy
+      ) {
+        event.preventDefault();
+        void handleDecision({ id: activeItem.id, action: 'approve' });
+      } else if (
+        key === 'r' &&
+        activeItem &&
+        activeItem.status === 'pending' &&
+        busyId === null &&
+        !bulkBusy
+      ) {
+        event.preventDefault();
+        void handleDecision({ id: activeItem.id, action: 'reject' });
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tab, queueItems, activeIndex, busyId, bulkBusy, handleDecision, toggleSelectId]);
 
   const totalSeatsShown =
     data?.parties.reduce((acc, party) => acc + party.seatsCongress29n, 0) ?? 0;
@@ -467,9 +738,7 @@ export function App() {
             <section className="kpi-grid">
               <article className="kpi">
                 <span className="kpi-label">Congreso 29-N</span>
-                <strong className="kpi-value">
-                  {data.stats.partiesCount} partidos
-                </strong>
+                <strong className="kpi-value">{data.stats.partiesCount} partidos</strong>
                 <span className="kpi-sub">{totalSeatsShown} / 350 escaños (provisional)</span>
               </article>
               <article className="kpi">
@@ -484,7 +753,7 @@ export function App() {
                 <strong className="kpi-value">{data.stats.commitmentsCount}</strong>
                 <span className="kpi-sub">
                   {data.stats.commitmentsPublishedCount} publicados ·{' '}
-                  {data.stats.pendingReviewsCount} pendientes
+                  {data.stats.commitmentsHighCount} relevancia alta
                 </span>
               </article>
               <article className="kpi">
@@ -649,9 +918,9 @@ export function App() {
                   <div>
                     <h2>Compromisos electorales extraídos (29-N 2026)</h2>
                     <p className="muted">
-                      Cada compromiso enlaza a su cita literal y número de página del programa
-                      original. Solo los marcados como <strong>Publicado</strong> han pasado
-                      revisión humana.
+                      Ordenados por relevancia heurística explicable (pasa el ratón por la insignia
+                      para ver las señales). Solo los marcados como <strong>Publicado</strong> han
+                      pasado revisión humana.
                     </p>
                   </div>
                 </div>
@@ -661,7 +930,10 @@ export function App() {
                     className="select"
                     aria-label="Filtrar por partido"
                     value={partyFilter}
-                    onChange={(e) => setPartyFilter(e.target.value)}
+                    onChange={(e) => {
+                      setPartyFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
                   >
                     <option value="all">Todos los partidos</option>
                     {data.parties.map((p) => (
@@ -675,7 +947,10 @@ export function App() {
                     className="select"
                     aria-label="Filtrar por área"
                     value={areaFilter}
-                    onChange={(e) => setAreaFilter(e.target.value)}
+                    onChange={(e) => {
+                      setAreaFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
                   >
                     <option value="all">Todas las áreas</option>
                     {Object.entries(POLICY_AREA_LABELS).map(([k, label]) => (
@@ -687,9 +962,44 @@ export function App() {
 
                   <select
                     className="select"
+                    aria-label="Filtrar por tipo de acción"
+                    value={actionFilter}
+                    onChange={(e) => {
+                      setActionFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las acciones</option>
+                    {Object.entries(ACTION_TYPE_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar por relevancia"
+                    value={importanceFilter}
+                    onChange={(e) => {
+                      setImportanceFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
+                  >
+                    <option value="all">Toda relevancia</option>
+                    <option value="high">Relevancia alta</option>
+                    <option value="medium">Relevancia media</option>
+                    <option value="low">Relevancia baja</option>
+                  </select>
+
+                  <select
+                    className="select"
                     aria-label="Filtrar por estado"
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
                   >
                     <option value="all">Todos los estados</option>
                     <option value="published">Solo publicados</option>
@@ -697,54 +1007,106 @@ export function App() {
                     <option value="rejected">Rechazados</option>
                   </select>
 
+                  <select
+                    className="select"
+                    aria-label="Ordenar compromisos"
+                    value={sortFilter}
+                    onChange={(e) => {
+                      setSortFilter(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
+                  >
+                    <option value="relevance_desc">Mayor relevancia primero</option>
+                    <option value="relevance_asc">Menor relevancia primero</option>
+                    <option value="page_asc">Orden de programa (pág.)</option>
+                    <option value="recent">Más recientes</option>
+                  </select>
+
                   <input
                     type="search"
                     className="input grow"
                     placeholder="Buscar por resumen, cita o código..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCommitmentsOffset(0);
+                    }}
                   />
                 </div>
 
                 {commitmentsLoading ? (
                   <p className="loading">Buscando compromisos...</p>
                 ) : commitments.length === 0 ? (
-                  <p className="muted">
-                    No hay compromisos que coincidan con estos filtros. Ejecuta{' '}
-                    <code>npm run worker -- extract-manifesto --party=pp --limit-pages=6</code>{' '}
-                    para extraer las primeras propuestas.
-                  </p>
+                  <p className="muted">No hay compromisos que coincidan con estos filtros.</p>
                 ) : (
-                  <div className="commitment-list">
-                    {commitments.map((c) => {
-                      const st = REVIEW_STATUS_META[c.reviewStatus] ?? {
-                        label: c.reviewStatus,
-                        tone: 'muted',
-                      };
-                      return (
-                        <article key={c.id} className="commitment-card">
-                          <div className="item-meta">
-                            <span
-                              className="swatch"
-                              style={{ backgroundColor: c.partyColor }}
-                            />
-                            <strong>{c.partyShortName}</strong>
-                            <code>{c.code}</code>
-                            <span className={`badge ${st.tone}`}>{st.label}</span>
-                            <span className="badge muted">
-                              {POLICY_AREA_LABELS[c.policyArea] ?? c.policyArea}
-                            </span>
-                            <span className="badge muted">
-                              {ACTION_TYPE_LABELS[c.actionType] ?? c.actionType}
-                            </span>
-                            {c.pageNumber && <span className="muted">Pág. {c.pageNumber}</span>}
-                          </div>
-                          <p className="item-summary">{c.summary}</p>
-                          <blockquote className="quote">«{c.verbatimQuote}»</blockquote>
-                        </article>
-                      );
-                    })}
-                  </div>
+                  <>
+                    <div className="commitment-list">
+                      {commitments.map((c) => {
+                        const st = REVIEW_STATUS_META[c.reviewStatus] ?? {
+                          label: c.reviewStatus,
+                          tone: 'muted',
+                        };
+                        return (
+                          <article key={c.id} className="commitment-card">
+                            <div className="item-meta">
+                              <span
+                                className="swatch"
+                                style={{ backgroundColor: c.partyColor }}
+                              />
+                              <strong>{c.partyShortName}</strong>
+                              <code>{c.code}</code>
+                              <span className={`badge ${st.tone}`}>{st.label}</span>
+                              <ImportanceBadge
+                                level={c.importanceLevel}
+                                score={c.relevanceScore}
+                                reasons={c.relevanceMeta?.reasons}
+                                source={c.relevanceMeta?.source}
+                              />
+                              <span className="badge muted">
+                                {POLICY_AREA_LABELS[c.policyArea] ?? c.policyArea}
+                              </span>
+                              <span className="badge muted">
+                                {ACTION_TYPE_LABELS[c.actionType] ?? c.actionType}
+                              </span>
+                              {c.pageNumber && <span className="muted">Pág. {c.pageNumber}</span>}
+                            </div>
+                            <p className="item-summary">{c.summary}</p>
+                            <blockquote className="quote">«{c.verbatimQuote}»</blockquote>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pager">
+                      <span className="muted">
+                        Mostrando {commitmentsOffset + 1}–
+                        {Math.min(commitmentsOffset + commitments.length, commitmentsTotal)} de{' '}
+                        {commitmentsTotal.toLocaleString('es-ES')} compromisos
+                      </span>
+                      <div className="btn-row" style={{ marginTop: 0 }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={commitmentsOffset === 0}
+                          onClick={() =>
+                            setCommitmentsOffset((prev) => Math.max(0, prev - COMMITMENTS_PAGE_SIZE))
+                          }
+                        >
+                          ← Anterior
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={commitmentsOffset + commitments.length >= commitmentsTotal}
+                          onClick={() =>
+                            setCommitmentsOffset((prev) => prev + COMMITMENTS_PAGE_SIZE)
+                          }
+                        >
+                          Siguiente →
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 )}
               </section>
             )}
@@ -785,7 +1147,8 @@ export function App() {
                   <div>
                     <h2>Bandeja de curación asistida por IA y ejecuciones</h2>
                     <p className="muted">
-                      Ninguna propuesta de la IA pasa a estado público sin revisión humana.
+                      Filtra por partido, área, relevancia o confianza, aprueba en lote o usa el
+                      teclado para revisar rápido.
                     </p>
                   </div>
                 </div>
@@ -795,7 +1158,10 @@ export function App() {
                     className="select"
                     aria-label="Filtrar cola por estado"
                     value={queueStatus}
-                    onChange={(e) => setQueueStatus(e.target.value)}
+                    onChange={(e) => {
+                      setQueueStatus(e.target.value);
+                      setQueueOffset(0);
+                    }}
                   >
                     <option value="pending">Pendientes</option>
                     <option value="approved">Aprobadas</option>
@@ -804,11 +1170,120 @@ export function App() {
                     <option value="all">Todas</option>
                   </select>
 
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por partido"
+                    value={queueParty}
+                    onChange={(e) => {
+                      setQueueParty(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Todos los partidos</option>
+                    {data.parties.map((p) => (
+                      <option key={p.slug} value={p.slug}>
+                        {p.shortName}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por área"
+                    value={queueArea}
+                    onChange={(e) => {
+                      setQueueArea(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las áreas</option>
+                    {Object.entries(POLICY_AREA_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por acción"
+                    value={queueAction}
+                    onChange={(e) => {
+                      setQueueAction(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las acciones</option>
+                    {Object.entries(ACTION_TYPE_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por relevancia"
+                    value={queueImportance}
+                    onChange={(e) => {
+                      setQueueImportance(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Toda relevancia</option>
+                    <option value="high">Relevancia alta</option>
+                    <option value="medium">Relevancia media</option>
+                    <option value="low">Relevancia baja</option>
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por confianza"
+                    value={queueConfidence}
+                    onChange={(e) => {
+                      setQueueConfidence(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Cualquier confianza</option>
+                    <option value="low">Confianza &lt; 80 % (revisar)</option>
+                    <option value="high85">Confianza ≥ 85 %</option>
+                    <option value="high90">Confianza ≥ 90 %</option>
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Ordenar cola"
+                    value={queueSort}
+                    onChange={(e) => {
+                      setQueueSort(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="relevance_desc">Mayor relevancia primero</option>
+                    <option value="relevance_asc">Menor relevancia primero</option>
+                    <option value="confidence_asc">Menor confianza primero</option>
+                    <option value="confidence_desc">Mayor confianza primero</option>
+                    <option value="page_asc">Orden de programa (pág.)</option>
+                    <option value="recent">Más recientes</option>
+                  </select>
+
+                  <input
+                    type="search"
+                    className="input grow"
+                    placeholder="Buscar en resumen, cita o código..."
+                    value={queueQuery}
+                    onChange={(e) => {
+                      setQueueQuery(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  />
+
                   {data.stats.adminAuthRequired && (
                     <input
                       type="password"
-                      className="input grow"
-                      placeholder="Token de administración (ADMIN_API_TOKEN)..."
+                      className="input"
+                      placeholder="ADMIN_API_TOKEN..."
                       value={adminToken}
                       onChange={(e) => handleAdminTokenChange(e.target.value)}
                     />
@@ -821,25 +1296,106 @@ export function App() {
                   </div>
                 )}
 
+                {queueItems.length > 0 && (
+                  <div className="bulk-bar">
+                    <div className="bulk-left">
+                      {pendingOnPage.length > 0 && (
+                        <>
+                          <label className="check-label">
+                            <input
+                              type="checkbox"
+                              checked={allPendingSelected}
+                              onChange={toggleSelectAllOnPage}
+                            />
+                            Seleccionar página ({pendingOnPage.length})
+                          </label>
+                          {selectedIds.size > 0 && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn primary"
+                                disabled={bulkBusy}
+                                onClick={() => void handleBulkDecision('approve')}
+                              >
+                                Aprobar seleccionados ({selectedIds.size})
+                              </button>
+                              <button
+                                type="button"
+                                className="btn danger"
+                                disabled={bulkBusy}
+                                onClick={() => void handleBulkDecision('reject')}
+                              >
+                                Rechazar seleccionados ({selectedIds.size})
+                              </button>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <div className="bulk-right">
+                      <span className="kbd-hint">
+                        Atajos: <kbd>J</kbd>/<kbd>K</kbd> mover · <kbd>A</kbd> aprobar ·{' '}
+                        <kbd>E</kbd> editar · <kbd>R</kbd> rechazar · <kbd>X</kbd> seleccionar
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {queueLoading ? (
                   <p className="loading">Cargando cola de revisión...</p>
                 ) : queueItems.length === 0 ? (
                   <p className="muted">
-                    No hay propuestas en estado «{queueStatus}». Ejecuta{' '}
-                    <code>npm run worker -- extract-manifesto --party=pp --limit-pages=6</code>{' '}
-                    para poblar la bandeja.
+                    No hay propuestas en estado «{queueStatus}» con estos filtros.
                   </p>
                 ) : (
-                  <div className="review-list">
-                    {queueItems.map((item) => (
-                      <ReviewCard
-                        key={item.id}
-                        item={item}
-                        busy={busyId === item.id}
-                        onDecision={handleDecision}
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <div className="review-list">
+                      {queueItems.map((item, idx) => (
+                        <ReviewCard
+                          key={item.id}
+                          item={item}
+                          busy={busyId === item.id || bulkBusy}
+                          isActive={idx === activeIndex}
+                          isSelected={selectedIds.has(item.id)}
+                          editing={editingId === item.id}
+                          onFocus={() => setActiveIndex(idx)}
+                          onToggleSelect={() => toggleSelectId(item.id)}
+                          onToggleEdit={() =>
+                            setEditingId((prev) => (prev === item.id ? null : item.id))
+                          }
+                          onDecision={handleDecision}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="pager">
+                      <span className="muted">
+                        Mostrando {queueOffset + 1}–
+                        {Math.min(queueOffset + queueItems.length, queueTotal)} de{' '}
+                        {queueTotal.toLocaleString('es-ES')} propuestas
+                      </span>
+                      <div className="btn-row" style={{ marginTop: 0 }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={queueOffset === 0}
+                          onClick={() =>
+                            setQueueOffset((prev) => Math.max(0, prev - QUEUE_PAGE_SIZE))
+                          }
+                        >
+                          ← Anterior
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={queueOffset + queueItems.length >= queueTotal}
+                          onClick={() => setQueueOffset((prev) => prev + QUEUE_PAGE_SIZE)}
+                        >
+                          Siguiente →
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 <h3 className="subhead">Últimas ejecuciones de extractores</h3>

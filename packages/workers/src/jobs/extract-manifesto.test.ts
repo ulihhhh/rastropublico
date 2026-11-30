@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { scoreCommitmentRelevance } from '@rastropublico/db';
 import { extractBestPdfUrlFromHtml } from './archive-manifestos.js';
 import {
   chunkManifestoPages,
@@ -86,5 +87,31 @@ describe('ExtractedBatchSchema & normalizeForDedup', () => {
     assert.equal(parsed.commitments[0].actionType, 'other');
     assert.equal(parsed.commitments[0].pageNumber, 17);
     assert.equal(parsed.commitments[0].confidence, 0.88);
+  });
+});
+
+describe('scoreCommitmentRelevance', () => {
+  it('clasifica como alta relevancia una medida legal/fiscal cuantificable con plazo', () => {
+    const scored = scoreCommitmentRelevance({
+      actionType: 'tax_change',
+      summary: 'Aprobar una rebaja del IRPF del 10% en el primer año de legislatura.',
+      verbatimQuote: 'Aprobaremos en el primer año una rebaja del 10% en el IRPF para rentas medias.',
+      confidence: 0.94,
+    });
+    assert.equal(scored.importanceLevel, 'high');
+    assert.ok(scored.relevanceScore >= 80);
+    assert.ok(scored.relevanceMeta.reasons.length >= 3);
+    assert.equal(scored.relevanceMeta.source, 'heuristic');
+  });
+
+  it('clasifica como baja relevancia una formulación vaga sin cifras ni norma', () => {
+    const scored = scoreCommitmentRelevance({
+      actionType: 'other',
+      summary: 'Fomentar el diálogo y la colaboración con los sectores implicados.',
+      verbatimQuote: 'Fomentaremos el diálogo abierto con todos los agentes.',
+      confidence: 0.72,
+    });
+    assert.equal(scored.importanceLevel, 'low');
+    assert.ok(scored.relevanceScore < 45);
   });
 });

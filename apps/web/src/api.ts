@@ -1,3 +1,10 @@
+export type ImportanceLevel = 'high' | 'medium' | 'low';
+
+export interface RelevanceMeta {
+  reasons: string[];
+  source: 'heuristic' | 'ai' | 'manual';
+}
+
 export interface PartyRow {
   id: number;
   slug: string;
@@ -71,6 +78,12 @@ export interface ReviewQueueItem {
   reviewerNotes: string | null;
   createdAt: string;
   reviewedAt: string | null;
+  partySlug: string | null;
+  partyShortName: string | null;
+  partyColor: string | null;
+  relevanceScore: number | null;
+  importanceLevel: ImportanceLevel | null;
+  relevanceMeta: RelevanceMeta | null;
 }
 
 export interface CommitmentRow {
@@ -90,8 +103,19 @@ export interface CommitmentRow {
   pageNumber: number | null;
   fulfillmentStatus: string;
   reviewStatus: string;
+  relevanceScore: number;
+  importanceLevel: ImportanceLevel;
+  relevanceMeta: RelevanceMeta;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  count: number;
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface OverviewResponse {
@@ -101,6 +125,7 @@ export interface OverviewResponse {
     manifestosArchived: number;
     commitmentsCount: number;
     commitmentsPublishedCount: number;
+    commitmentsHighCount: number;
     sourcesCount: number;
     pendingReviewsCount: number;
     adminAuthRequired: boolean;
@@ -123,36 +148,83 @@ export async function fetchOverview(): Promise<OverviewResponse> {
 export async function fetchCommitments(filters: {
   party?: string;
   policyArea?: string;
+  actionType?: string;
+  importance?: string;
   reviewStatus?: string;
   q?: string;
-}): Promise<CommitmentRow[]> {
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedResponse<CommitmentRow>> {
   const params = new URLSearchParams();
   if (filters.party && filters.party !== 'all') params.set('party', filters.party);
   if (filters.policyArea && filters.policyArea !== 'all') {
     params.set('policyArea', filters.policyArea);
   }
+  if (filters.actionType && filters.actionType !== 'all') {
+    params.set('actionType', filters.actionType);
+  }
+  if (filters.importance && filters.importance !== 'all') {
+    params.set('importance', filters.importance);
+  }
   if (filters.reviewStatus && filters.reviewStatus !== 'all') {
     params.set('reviewStatus', filters.reviewStatus);
   }
   if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.sort) params.set('sort', filters.sort);
+  if (filters.limit) params.set('limit', String(filters.limit));
+  if (filters.offset) params.set('offset', String(filters.offset));
 
   const qs = params.toString();
   const res = await fetch(`/api/commitments${qs ? `?${qs}` : ''}`);
   if (!res.ok) {
     throw new Error(`Error al cargar compromisos (${res.status})`);
   }
-  const json = (await res.json()) as { data: CommitmentRow[] };
-  return json.data;
+  return (await res.json()) as PaginatedResponse<CommitmentRow>;
 }
 
-export async function fetchReviewQueue(status: string): Promise<ReviewQueueItem[]> {
-  const params = new URLSearchParams({ status, limit: '100' });
+export async function fetchReviewQueue(filters: {
+  status: string;
+  party?: string;
+  policyArea?: string;
+  actionType?: string;
+  importance?: string;
+  confidenceBand?: string;
+  q?: string;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PaginatedResponse<ReviewQueueItem>> {
+  const params = new URLSearchParams({
+    status: filters.status,
+    limit: String(filters.limit ?? 25),
+    offset: String(filters.offset ?? 0),
+  });
+  if (filters.party && filters.party !== 'all') params.set('party', filters.party);
+  if (filters.policyArea && filters.policyArea !== 'all') {
+    params.set('policyArea', filters.policyArea);
+  }
+  if (filters.actionType && filters.actionType !== 'all') {
+    params.set('actionType', filters.actionType);
+  }
+  if (filters.importance && filters.importance !== 'all') {
+    params.set('importance', filters.importance);
+  }
+  if (filters.confidenceBand === 'low') {
+    params.set('maxConfidence', '0.80');
+  } else if (filters.confidenceBand === 'high85') {
+    params.set('minConfidence', '0.85');
+  } else if (filters.confidenceBand === 'high90') {
+    params.set('minConfidence', '0.90');
+  }
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.sort) params.set('sort', filters.sort);
+
   const res = await fetch(`/api/admin/review-queue?${params.toString()}`);
   if (!res.ok) {
     throw new Error(`Error al cargar cola de curación (${res.status})`);
   }
-  const json = (await res.json()) as { data: ReviewQueueItem[] };
-  return json.data;
+  return (await res.json()) as PaginatedResponse<ReviewQueueItem>;
 }
 
 export async function submitReviewDecision(input: {
@@ -165,6 +237,7 @@ export async function submitReviewDecision(input: {
     summary?: string;
     verbatimQuote?: string;
     pageNumber?: number | null;
+    importanceLevel?: ImportanceLevel;
   };
   adminToken?: string;
 }): Promise<void> {
@@ -185,4 +258,30 @@ export async function submitReviewDecision(input: {
     const errJson = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errJson.error ?? `Error al registrar decisión (${res.status})`);
   }
+}
+
+export async function submitBulkReviewDecision(input: {
+  ids: number[];
+  action: 'approve' | 'reject';
+  reviewerNotes?: string;
+  adminToken?: string;
+}): Promise<{ updatedCount: number }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (input.adminToken?.trim()) {
+    headers.Authorization = `Bearer ${input.adminToken.trim()}`;
+  }
+  const res = await fetch('/api/admin/review-queue/bulk-decision', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      ids: input.ids,
+      action: input.action,
+      reviewerNotes: input.reviewerNotes,
+    }),
+  });
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errJson.error ?? `Error al aplicar decisión en lote (${res.status})`);
+  }
+  return (await res.json()) as { updatedCount: number };
 }

@@ -2,13 +2,16 @@ import crypto from 'node:crypto';
 import {
   aiReviewQueue,
   db,
+  defaultScoreForImportance,
   ingestionRuns,
   manifestoCommitments,
   manifestoDocuments,
   parties,
+  scoreCommitmentRelevance,
   sources,
+  type ImportanceLevel,
 } from '@rastropublico/db';
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 
@@ -21,6 +24,8 @@ export interface EditedCommitmentPayload {
   verbatimQuote?: string;
   pageNumber?: number | null;
   fulfillmentStatus?: string;
+  importanceLevel?: ImportanceLevel;
+  relevanceScore?: number;
 }
 
 export interface ReviewDecisionInput {
@@ -29,7 +34,14 @@ export interface ReviewDecisionInput {
   editedPayload?: EditedCommitmentPayload;
 }
 
+export interface BulkReviewDecisionInput {
+  ids: number[];
+  action: 'approve' | 'reject';
+  reviewerNotes?: string;
+}
+
 const VALID_ACTIONS = new Set<ReviewDecisionAction>(['approve', 'edit', 'reject']);
+const VALID_IMPORTANCE = new Set<ImportanceLevel>(['high', 'medium', 'low']);
 
 export function verifyAdminToken(
   expectedToken: string | undefined,
@@ -94,6 +106,19 @@ export function validateReviewDecisionBody(
     if (typeof ep.fulfillmentStatus === 'string' && ep.fulfillmentStatus.trim()) {
       editedPayload.fulfillmentStatus = ep.fulfillmentStatus.trim();
     }
+    if (typeof ep.importanceLevel === 'string') {
+      const lvl = ep.importanceLevel.trim() as ImportanceLevel;
+      if (!VALID_IMPORTANCE.has(lvl)) {
+        return { ok: false, error: 'importanceLevel debe ser "high", "medium" o "low"' };
+      }
+      editedPayload.importanceLevel = lvl;
+    }
+    if (typeof ep.relevanceScore === 'number') {
+      if (!Number.isInteger(ep.relevanceScore) || ep.relevanceScore < 0 || ep.relevanceScore > 100) {
+        return { ok: false, error: 'relevanceScore debe ser un entero entre 0 y 100' };
+      }
+      editedPayload.relevanceScore = ep.relevanceScore;
+    }
   }
 
   if (action === 'edit' && (!editedPayload || Object.keys(editedPayload).length === 0)) {
@@ -103,12 +128,48 @@ export function validateReviewDecisionBody(
   return { ok: true, value: { action, reviewerNotes, editedPayload } };
 }
 
+export function validateBulkDecisionBody(
+  body: unknown,
+): { ok: true; value: BulkReviewDecisionInput } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object') {
+    return { ok: false, error: 'El cuerpo debe ser un objeto JSON' };
+  }
+  const raw = body as Record<string, unknown>;
+  if (raw.action !== 'approve' && raw.action !== 'reject') {
+    return { ok: false, error: 'action en lote debe ser "approve" o "reject"' };
+  }
+  if (!Array.isArray(raw.ids) || raw.ids.length === 0 || raw.ids.length > 100) {
+    return { ok: false, error: 'ids debe ser un array de entre 1 y 100 enteros positivos' };
+  }
+  const ids: number[] = [];
+  const seen = new Set<number>();
+  for (const item of raw.ids) {
+    if (typeof item !== 'number' || !Number.isInteger(item) || item <= 0) {
+      return { ok: false, error: 'Todos los ids deben ser enteros positivos' };
+    }
+    if (!seen.has(item)) {
+      seen.add(item);
+      ids.push(item);
+    }
+  }
+  const reviewerNotes =
+    typeof raw.reviewerNotes === 'string' ? raw.reviewerNotes.trim().slice(0, 2000) : undefined;
+
+  return { ok: true, value: { ids, action: raw.action, reviewerNotes } };
+}
+
 function isAuthorizedAdmin(c: Context): boolean {
   return verifyAdminToken(
     process.env.ADMIN_API_TOKEN,
     c.req.header('authorization'),
     c.req.header('x-admin-token'),
   );
+}
+
+function parseBoundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(min, Math.trunc(n)), max);
 }
 
 export function createApp() {
@@ -171,13 +232,14 @@ export function createApp() {
           .from(aiReviewQueue)
           .where(eq(aiReviewQueue.status, 'pending'))
           .orderBy(desc(aiReviewQueue.createdAt))
-          .limit(50),
+          .limit(20),
       ]);
 
     const [commitmentStats] = await db
       .select({
         total: sql<number>`count(*)::int`,
         published: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.reviewStatus} = 'published')::int`,
+        highImportance: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
       })
       .from(manifestoCommitments);
 
@@ -195,6 +257,7 @@ export function createApp() {
         ).length,
         commitmentsCount: commitmentStats?.total ?? 0,
         commitmentsPublishedCount: commitmentStats?.published ?? 0,
+        commitmentsHighCount: commitmentStats?.highImportance ?? 0,
         sourcesCount: sourceRows.length,
         pendingReviewsCount: pendingReviewsTotal ?? pendingReviews.length,
         adminAuthRequired: Boolean(process.env.ADMIN_API_TOKEN?.trim()),
@@ -239,10 +302,13 @@ export function createApp() {
   app.get('/api/commitments', async (c) => {
     const partySlug = c.req.query('party')?.trim();
     const policyArea = c.req.query('policyArea')?.trim();
+    const actionType = c.req.query('actionType')?.trim();
+    const importance = c.req.query('importance')?.trim();
     const reviewStatus = c.req.query('reviewStatus')?.trim() ?? 'all';
     const q = c.req.query('q')?.trim();
-    const rawLimit = Number(c.req.query('limit') ?? 100);
-    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 500) : 100;
+    const sort = c.req.query('sort')?.trim() ?? 'relevance_desc';
+    const limit = parseBoundedInt(c.req.query('limit'), 40, 1, 200);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
 
     const conditions: SQL[] = [];
     if (partySlug && partySlug !== 'all') {
@@ -250,6 +316,12 @@ export function createApp() {
     }
     if (policyArea && policyArea !== 'all') {
       conditions.push(eq(manifestoCommitments.policyArea, policyArea));
+    }
+    if (actionType && actionType !== 'all') {
+      conditions.push(eq(manifestoCommitments.actionType, actionType));
+    }
+    if (importance && importance !== 'all') {
+      conditions.push(eq(manifestoCommitments.importanceLevel, importance));
     }
     if (reviewStatus && reviewStatus !== 'all') {
       conditions.push(eq(manifestoCommitments.reviewStatus, reviewStatus));
@@ -266,35 +338,55 @@ export function createApp() {
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const rows = await db
-      .select({
-        id: manifestoCommitments.id,
-        manifestoId: manifestoCommitments.manifestoId,
-        partyId: manifestoCommitments.partyId,
-        partySlug: parties.slug,
-        partyShortName: parties.shortName,
-        partyColor: parties.colorHex,
-        manifestoTitle: manifestoDocuments.title,
-        localRelPath: manifestoDocuments.localRelPath,
-        code: manifestoCommitments.code,
-        policyArea: manifestoCommitments.policyArea,
-        actionType: manifestoCommitments.actionType,
-        summary: manifestoCommitments.summary,
-        verbatimQuote: manifestoCommitments.verbatimQuote,
-        pageNumber: manifestoCommitments.pageNumber,
-        fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
-        reviewStatus: manifestoCommitments.reviewStatus,
-        createdAt: manifestoCommitments.createdAt,
-        updatedAt: manifestoCommitments.updatedAt,
-      })
-      .from(manifestoCommitments)
-      .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
-      .innerJoin(manifestoDocuments, eq(manifestoCommitments.manifestoId, manifestoDocuments.id))
-      .where(whereClause)
-      .orderBy(desc(manifestoCommitments.updatedAt), desc(manifestoCommitments.id))
-      .limit(limit);
+    const orderByClauses =
+      sort === 'relevance_asc'
+        ? [asc(manifestoCommitments.relevanceScore), asc(manifestoCommitments.id)]
+        : sort === 'page_asc'
+          ? [asc(manifestoCommitments.pageNumber), asc(manifestoCommitments.id)]
+          : sort === 'recent'
+            ? [desc(manifestoCommitments.updatedAt), desc(manifestoCommitments.id)]
+            : [desc(manifestoCommitments.relevanceScore), asc(manifestoCommitments.id)];
 
-    return c.json({ data: rows, count: rows.length });
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: manifestoCommitments.id,
+          manifestoId: manifestoCommitments.manifestoId,
+          partyId: manifestoCommitments.partyId,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColor: parties.colorHex,
+          manifestoTitle: manifestoDocuments.title,
+          localRelPath: manifestoDocuments.localRelPath,
+          code: manifestoCommitments.code,
+          policyArea: manifestoCommitments.policyArea,
+          actionType: manifestoCommitments.actionType,
+          summary: manifestoCommitments.summary,
+          verbatimQuote: manifestoCommitments.verbatimQuote,
+          pageNumber: manifestoCommitments.pageNumber,
+          fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+          reviewStatus: manifestoCommitments.reviewStatus,
+          relevanceScore: manifestoCommitments.relevanceScore,
+          importanceLevel: manifestoCommitments.importanceLevel,
+          relevanceMeta: manifestoCommitments.relevanceMeta,
+          createdAt: manifestoCommitments.createdAt,
+          updatedAt: manifestoCommitments.updatedAt,
+        })
+        .from(manifestoCommitments)
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .innerJoin(manifestoDocuments, eq(manifestoCommitments.manifestoId, manifestoDocuments.id))
+        .where(whereClause)
+        .orderBy(...orderByClauses)
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(manifestoCommitments)
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(whereClause),
+    ]);
+
+    return c.json({ data: rows, count: rows.length, total: total ?? rows.length, limit, offset });
   });
 
   app.get('/api/sources', async (c) => {
@@ -305,8 +397,16 @@ export function createApp() {
   app.get('/api/admin/review-queue', async (c) => {
     const status = c.req.query('status')?.trim() ?? 'pending';
     const taskType = c.req.query('taskType')?.trim();
-    const rawLimit = Number(c.req.query('limit') ?? 50);
-    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 100) : 50;
+    const partySlug = c.req.query('party')?.trim();
+    const policyArea = c.req.query('policyArea')?.trim();
+    const actionType = c.req.query('actionType')?.trim();
+    const importance = c.req.query('importance')?.trim();
+    const q = c.req.query('q')?.trim();
+    const minConfRaw = c.req.query('minConfidence')?.trim();
+    const maxConfRaw = c.req.query('maxConfidence')?.trim();
+    const sort = c.req.query('sort')?.trim() ?? 'relevance_desc';
+    const limit = parseBoundedInt(c.req.query('limit'), 25, 1, 100);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
 
     const conditions: SQL[] = [];
     if (status && status !== 'all') {
@@ -315,15 +415,169 @@ export function createApp() {
     if (taskType && taskType !== 'all') {
       conditions.push(eq(aiReviewQueue.taskType, taskType));
     }
+    if (partySlug && partySlug !== 'all') {
+      conditions.push(eq(parties.slug, partySlug));
+    }
+    if (policyArea && policyArea !== 'all') {
+      conditions.push(eq(manifestoCommitments.policyArea, policyArea));
+    }
+    if (actionType && actionType !== 'all') {
+      conditions.push(eq(manifestoCommitments.actionType, actionType));
+    }
+    if (importance && importance !== 'all') {
+      conditions.push(eq(manifestoCommitments.importanceLevel, importance));
+    }
+    if (minConfRaw && Number.isFinite(Number(minConfRaw))) {
+      conditions.push(gte(aiReviewQueue.confidence, Number(minConfRaw).toFixed(3)));
+    }
+    if (maxConfRaw && Number.isFinite(Number(maxConfRaw))) {
+      conditions.push(lte(aiReviewQueue.confidence, Number(maxConfRaw).toFixed(3)));
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const searchCond = or(
+        ilike(manifestoCommitments.summary, pattern),
+        ilike(manifestoCommitments.verbatimQuote, pattern),
+        ilike(manifestoCommitments.code, pattern),
+      );
+      if (searchCond) conditions.push(searchCond);
+    }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-    const rows = await db
-      .select()
-      .from(aiReviewQueue)
-      .where(whereClause)
-      .orderBy(desc(aiReviewQueue.createdAt))
-      .limit(limit);
-    return c.json({ data: rows });
+
+    const orderByClauses =
+      sort === 'relevance_asc'
+        ? [asc(manifestoCommitments.relevanceScore), asc(aiReviewQueue.id)]
+        : sort === 'confidence_asc'
+          ? [asc(aiReviewQueue.confidence), desc(manifestoCommitments.relevanceScore)]
+          : sort === 'confidence_desc'
+            ? [desc(aiReviewQueue.confidence), desc(manifestoCommitments.relevanceScore)]
+            : sort === 'page_asc'
+              ? [asc(manifestoCommitments.pageNumber), asc(aiReviewQueue.id)]
+              : sort === 'recent'
+                ? [desc(aiReviewQueue.createdAt), desc(aiReviewQueue.id)]
+                : [desc(manifestoCommitments.relevanceScore), desc(aiReviewQueue.confidence), asc(aiReviewQueue.id)];
+
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: aiReviewQueue.id,
+          taskType: aiReviewQueue.taskType,
+          targetTable: aiReviewQueue.targetTable,
+          targetId: aiReviewQueue.targetId,
+          proposedPayload: aiReviewQueue.proposedPayload,
+          evidenceCitations: aiReviewQueue.evidenceCitations,
+          provider: aiReviewQueue.provider,
+          model: aiReviewQueue.model,
+          confidence: aiReviewQueue.confidence,
+          status: aiReviewQueue.status,
+          reviewerNotes: aiReviewQueue.reviewerNotes,
+          createdAt: aiReviewQueue.createdAt,
+          reviewedAt: aiReviewQueue.reviewedAt,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColor: parties.colorHex,
+          relevanceScore: manifestoCommitments.relevanceScore,
+          importanceLevel: manifestoCommitments.importanceLevel,
+          relevanceMeta: manifestoCommitments.relevanceMeta,
+        })
+        .from(aiReviewQueue)
+        .leftJoin(
+          manifestoCommitments,
+          and(
+            eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
+            eq(aiReviewQueue.targetId, manifestoCommitments.id),
+          ),
+        )
+        .leftJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(whereClause)
+        .orderBy(...orderByClauses)
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(aiReviewQueue)
+        .leftJoin(
+          manifestoCommitments,
+          and(
+            eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
+            eq(aiReviewQueue.targetId, manifestoCommitments.id),
+          ),
+        )
+        .leftJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(whereClause),
+    ]);
+
+    return c.json({ data: rows, count: rows.length, total: total ?? rows.length, limit, offset });
+  });
+
+  app.post('/api/admin/review-queue/bulk-decision', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+
+    const parsed = validateBulkDecisionBody(rawBody);
+    if (!parsed.ok) {
+      return c.json({ ok: false, error: parsed.error }, 400);
+    }
+
+    const { ids, action, reviewerNotes } = parsed.value;
+    const newQueueStatus = action === 'approve' ? 'approved' : 'rejected';
+    const targetReviewStatus = action === 'approve' ? 'published' : 'rejected';
+    const now = new Date();
+
+    const updatedCount = await db.transaction(async (tx) => {
+      const items = await tx
+        .select({
+          id: aiReviewQueue.id,
+          targetTable: aiReviewQueue.targetTable,
+          targetId: aiReviewQueue.targetId,
+        })
+        .from(aiReviewQueue)
+        .where(inArray(aiReviewQueue.id, ids));
+
+      if (items.length === 0) return 0;
+
+      const foundIds = items.map((i) => i.id);
+      await tx
+        .update(aiReviewQueue)
+        .set({
+          status: newQueueStatus,
+          ...(reviewerNotes ? { reviewerNotes } : {}),
+          reviewedAt: now,
+        })
+        .where(inArray(aiReviewQueue.id, foundIds));
+
+      const commitmentIds = items
+        .filter((i) => i.targetTable === 'manifesto_commitments' && i.targetId !== null)
+        .map((i) => i.targetId as number);
+
+      if (commitmentIds.length > 0) {
+        await tx
+          .update(manifestoCommitments)
+          .set({
+            reviewStatus: targetReviewStatus,
+            updatedAt: now,
+          })
+          .where(inArray(manifestoCommitments.id, commitmentIds));
+      }
+
+      return foundIds.length;
+    });
+
+    return c.json({
+      ok: true,
+      updatedCount,
+      action,
+      targetReviewStatus,
+    });
   });
 
   app.post('/api/admin/review-queue/:id/decision', async (c) => {
@@ -362,22 +616,47 @@ export function createApp() {
 
       if (!existing) return null;
 
-      const mergedPayload = editedPayload
-        ? { ...existing.proposedPayload, ...editedPayload }
-        : existing.proposedPayload;
-
-      const [updatedItem] = await tx
-        .update(aiReviewQueue)
-        .set({
-          status: newQueueStatus,
-          proposedPayload: mergedPayload,
-          reviewerNotes: reviewerNotes ?? existing.reviewerNotes,
-          reviewedAt: new Date(),
-        })
-        .where(eq(aiReviewQueue.id, id))
-        .returning();
+      let nextImportance: ImportanceLevel | undefined = editedPayload?.importanceLevel;
+      let nextScore: number | undefined = editedPayload?.relevanceScore;
+      let nextMeta: { reasons: string[]; source: 'heuristic' | 'ai' | 'manual' } | undefined;
 
       if (existing.targetTable === 'manifesto_commitments' && existing.targetId) {
+        const [currentCommitment] = await tx
+          .select()
+          .from(manifestoCommitments)
+          .where(eq(manifestoCommitments.id, existing.targetId))
+          .limit(1);
+
+        if (currentCommitment && editedPayload) {
+          if (editedPayload.importanceLevel || editedPayload.relevanceScore !== undefined) {
+            nextImportance = editedPayload.importanceLevel ?? (currentCommitment.importanceLevel as ImportanceLevel);
+            nextScore =
+              editedPayload.relevanceScore ??
+              (editedPayload.importanceLevel && editedPayload.importanceLevel !== currentCommitment.importanceLevel
+                ? defaultScoreForImportance(editedPayload.importanceLevel)
+                : currentCommitment.relevanceScore);
+            nextMeta = {
+              reasons: currentCommitment.relevanceMeta?.reasons ?? [],
+              source: 'manual',
+            };
+          } else if (
+            editedPayload.actionType !== undefined ||
+            editedPayload.summary !== undefined ||
+            editedPayload.verbatimQuote !== undefined
+          ) {
+            const rescored = scoreCommitmentRelevance({
+              actionType: editedPayload.actionType ?? currentCommitment.actionType,
+              policyArea: editedPayload.policyArea ?? currentCommitment.policyArea,
+              summary: editedPayload.summary ?? currentCommitment.summary,
+              verbatimQuote: editedPayload.verbatimQuote ?? currentCommitment.verbatimQuote,
+              confidence: existing.confidence,
+            });
+            nextImportance = rescored.importanceLevel;
+            nextScore = rescored.relevanceScore;
+            nextMeta = rescored.relevanceMeta;
+          }
+        }
+
         const commitmentPatch: Partial<typeof manifestoCommitments.$inferInsert> = {
           reviewStatus: targetReviewStatus,
           updatedAt: new Date(),
@@ -401,12 +680,42 @@ export function createApp() {
           if (editedPayload.fulfillmentStatus !== undefined) {
             commitmentPatch.fulfillmentStatus = editedPayload.fulfillmentStatus;
           }
+          if (nextImportance !== undefined) {
+            commitmentPatch.importanceLevel = nextImportance;
+          }
+          if (nextScore !== undefined) {
+            commitmentPatch.relevanceScore = nextScore;
+          }
+          if (nextMeta !== undefined) {
+            commitmentPatch.relevanceMeta = nextMeta;
+          }
         }
         await tx
           .update(manifestoCommitments)
           .set(commitmentPatch)
           .where(eq(manifestoCommitments.id, existing.targetId));
       }
+
+      const mergedPayload = editedPayload
+        ? {
+            ...existing.proposedPayload,
+            ...editedPayload,
+            ...(nextImportance ? { importanceLevel: nextImportance } : {}),
+            ...(nextScore !== undefined ? { relevanceScore: nextScore } : {}),
+            ...(nextMeta ? { relevanceReasons: nextMeta.reasons } : {}),
+          }
+        : existing.proposedPayload;
+
+      const [updatedItem] = await tx
+        .update(aiReviewQueue)
+        .set({
+          status: newQueueStatus,
+          proposedPayload: mergedPayload,
+          reviewerNotes: reviewerNotes ?? existing.reviewerNotes,
+          reviewedAt: new Date(),
+        })
+        .where(eq(aiReviewQueue.id, id))
+        .returning();
 
       return updatedItem;
     });

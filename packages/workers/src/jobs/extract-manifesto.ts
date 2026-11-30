@@ -7,6 +7,7 @@ import {
   manifestoCommitments,
   manifestoDocuments,
   parties,
+  scoreCommitmentRelevance,
 } from '@rastropublico/db';
 import { eq } from 'drizzle-orm';
 import { extractText } from 'unpdf';
@@ -345,6 +346,14 @@ export async function runExtractManifesto(options: ExtractManifestoOptions = {})
             }
           }
 
+          const scored = scoreCommitmentRelevance({
+            actionType: item.actionType,
+            policyArea: item.policyArea,
+            summary: item.summary,
+            verbatimQuote: item.verbatimQuote,
+            confidence: item.confidence,
+          });
+
           await db.transaction(async (tx) => {
             const [inserted] = await tx
               .insert(manifestoCommitments)
@@ -359,6 +368,9 @@ export async function runExtractManifesto(options: ExtractManifestoOptions = {})
                 pageNumber: safePage,
                 fulfillmentStatus: 'pending',
                 reviewStatus: 'draft_ai',
+                relevanceScore: scored.relevanceScore,
+                importanceLevel: scored.importanceLevel,
+                relevanceMeta: scored.relevanceMeta,
                 embedding,
               })
               .returning({ id: manifestoCommitments.id });
@@ -377,6 +389,9 @@ export async function runExtractManifesto(options: ExtractManifestoOptions = {})
                 summary: item.summary,
                 verbatimQuote: item.verbatimQuote,
                 pageNumber: safePage,
+                relevanceScore: scored.relevanceScore,
+                importanceLevel: scored.importanceLevel,
+                relevanceReasons: scored.relevanceMeta.reasons,
               },
               evidenceCitations: [
                 {
