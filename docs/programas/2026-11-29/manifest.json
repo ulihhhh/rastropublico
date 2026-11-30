@@ -1,0 +1,102 @@
+{
+  "election": "2026-11-29-generales",
+  "generatedAt": "2026-11-30T15:27:39.609Z",
+  "documents": [
+    {
+      "partySlug": "pnv",
+      "partyName": "PNV",
+      "title": "Euskadi zaindu. Defendemos Euskadi — Programa Electoral 29-N 2026",
+      "officialUrl": null,
+      "fallbackPageUrl": "https://www.eaj-pnv.eus",
+      "localRelPath": null,
+      "sha256": null,
+      "fileSizeBytes": null,
+      "status": "needs_manual_pdf",
+      "downloadedAt": null
+    },
+    {
+      "partySlug": "pp",
+      "partyName": "PP",
+      "title": "La Reconstrucción Nacional — Programa Electoral 29-N 2026",
+      "officialUrl": "https://www.pp.es/storage/2026/11/LA-RECONSTRUCCION-NACIONAL.pdf",
+      "fallbackPageUrl": "https://www.pp.es",
+      "localRelPath": "docs/programas/2026-11-29/pp-electoral_manifesto.pdf",
+      "sha256": "cea8f2a052278e51ad682d19444eb0e9089997adbde8df76babf7f236bb5ffbe",
+      "fileSizeBytes": 12279932,
+      "status": "archived",
+      "downloadedAt": "2026-11-30T15:27:39.571Z"
+    },
+    {
+      "partySlug": "psoe",
+      "partyName": "PSOE",
+      "title": "La fuerza de seguir avanzando — Programa Electoral 29-N 2026",
+      "officialUrl": "https://www.psoe.es/media-content/2026/11/PROGRAMAPSOE29N26.pdf",
+      "fallbackPageUrl": "https://www.psoe.es",
+      "localRelPath": "docs/programas/2026-11-29/psoe-electoral_manifesto.pdf",
+      "sha256": "e9c8341339538b550641b6ddb1c3fdfeef7fda6a8a1a4be9e8d6a44cbc229bf5",
+      "fileSizeBytes": 11983706,
+      "status": "archived",
+      "downloadedAt": "2026-11-30T15:26:14.958Z"
+    },
+    {
+      "partySlug": "vox",
+      "partyName": "Vox",
+      "title": "Es sentido común — Programa Electoral 29-N 2026",
+      "officialUrl": "https://www.voxespana.es/wp-content/uploads/2026/11/Programa-completo-A5-1.pdf",
+      "fallbackPageUrl": "https://www.voxespana.es/programa-electoral-de-vox",
+      "localRelPath": "docs/programas/2026-11-29/vox-electoral_manifesto.pdf",
+      "sha256": "065abf6720be2f7b19b8e911920c2ee2ce5c2059d0ae8bf09770bc790ed11b65",
+      "fileSizeBytes": 14536418,
+      "status": "archived",
+      "downloadedAt": "2026-11-30T15:26:15.995Z"
+    },
+    {
+      "partySlug": "erc",
+      "partyName": "ERC",
+      "title": "Pel país. Per la gent. Pel futur — Programa Electoral 29-N 2026",
+      "officialUrl": null,
+      "fallbackPageUrl": "https://www.esquerra.cat",
+      "localRelPath": null,
+      "sha256": null,
+      "fileSizeBytes": null,
+      "status": "needs_manual_pdf",
+      "downloadedAt": null
+    },
+    {
+      "partySlug": "frente-amplio",
+      "partyName": "Frente Amplio",
+      "title": "Un programa como una casa — Programa Electoral 29-N 2026",
+      "officialUrl": null,
+      "fallbackPageUrl": "https://frenteamplio.info",
+      "localRelPath": null,
+      "sha256": null,
+      "fileSizeBytes": null,
+      "status": "needs_manual_pdf",
+      "downloadedAt": null
+    },
+    {
+      "partySlug": "eh-bildu",
+      "partyName": "EH Bildu",
+      "title": "Garantía y derechos — Programa Electoral 29-N 2026",
+      "officialUrl": null,
+      "fallbackPageUrl": "https://ehbildu.eus",
+      "localRelPath": null,
+      "sha256": null,
+      "fileSizeBytes": null,
+      "status": "needs_manual_pdf",
+      "downloadedAt": null
+    },
+    {
+      "partySlug": "junts",
+      "partyName": "Junts",
+      "title": "Catalunya al centre — Programa Electoral 29-N 2026",
+      "officialUrl": null,
+      "fallbackPageUrl": "https://junts.cat",
+      "localRelPath": null,
+      "sha256": null,
+      "fileSizeBytes": null,
+      "status": "needs_manual_pdf",
+      "downloadedAt": null
+    }
+  ]
+}

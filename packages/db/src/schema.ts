@@ -1,0 +1,203 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  vector,
+} from 'drizzle-orm/pg-core';
+
+// 1. Fuentes verificadas (trazabilidad obligatoria en toda la base)
+export const sources = pgTable(
+  'sources',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    sourceType: text('source_type').notNull(), // official_primary | institutional_audit | party_official | press_agency | media
+    baseUrl: text('base_url').notNull(),
+    description: text('description'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('sources_slug_idx').on(t.slug)],
+);
+
+// 2. Partidos y coaliciones (línea base electoral 29-N 2026)
+export const parties = pgTable(
+  'parties',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    shortName: text('short_name').notNull(),
+    fullName: text('full_name').notNull(),
+    colorHex: text('color_hex').notNull(),
+    scope: text('scope').notNull(), // statewide | regional
+    territory: text('territory').notNull().default('España'),
+    seatsCongress29n: integer('seats_congress_29n').notNull().default(0),
+    votes29n: integer('votes_29n'),
+    voteSharePct29n: numeric('vote_share_pct_29n', { precision: 5, scale: 2 }),
+    roleStatus: text('role_status').notNull().default('pending_investiture'), // pending_investiture | government | opposition | extraparliamentary
+    websiteUrl: text('website_url'),
+    electionDataStatus: text('election_data_status').notNull().default('provisional'),
+    electionDataNotes: text('election_data_notes'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('parties_slug_idx').on(t.slug)],
+);
+
+// 3. Documentos programáticos archivados (PDFs originales + pactos)
+export const manifestoDocuments = pgTable(
+  'manifesto_documents',
+  {
+    id: serial('id').primaryKey(),
+    partyId: integer('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'cascade' }),
+    electionSlug: text('election_slug').notNull().default('2026-11-29-generales'),
+    documentKind: text('document_kind').notNull().default('electoral_manifesto'), // electoral_manifesto | investiture_agreement | coalition_agreement
+    title: text('title').notNull(),
+    officialUrl: text('official_url'),
+    fallbackPageUrl: text('fallback_page_url'),
+    localRelPath: text('local_rel_path'),
+    sha256: text('sha256'),
+    fileSizeBytes: integer('file_size_bytes'),
+    pageCount: integer('page_count'),
+    status: text('status').notNull().default('pending_download'), // pending_download | archived | extracted | needs_manual_pdf
+    downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('manifesto_party_election_kind_idx').on(
+      t.partyId,
+      t.electionSlug,
+      t.documentKind,
+    ),
+  ],
+);
+
+// 4. Compromisos atómicos extraídos de programas (con embedding pgvector)
+export const manifestoCommitments = pgTable(
+  'manifesto_commitments',
+  {
+    id: serial('id').primaryKey(),
+    manifestoId: integer('manifesto_id')
+      .notNull()
+      .references(() => manifestoDocuments.id, { onDelete: 'cascade' }),
+    partyId: integer('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    policyArea: text('policy_area').notNull(),
+    actionType: text('action_type').notNull().default('other'), // new_law | reform | repeal | tax_change | budget | institutional | territorial | other
+    summary: text('summary').notNull(),
+    verbatimQuote: text('verbatim_quote').notNull(),
+    pageNumber: integer('page_number'),
+    fulfillmentStatus: text('fulfillment_status').notNull().default('pending'), // pending | in_progress | enacted | partial | contradicted | abandoned
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | approved | published
+    embedding: vector('embedding', { dimensions: 768 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('commitments_party_idx').on(t.partyId),
+    index('commitments_area_idx').on(t.policyArea),
+    index('commitments_review_idx').on(t.reviewStatus),
+  ],
+);
+
+// 5. Entidades unificadas (empresas, organismos públicos, partidos, fundaciones, UTEs)
+export const organizations = pgTable(
+  'organizations',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    taxId: text('tax_id'), // NIF / CIF
+    lei: text('lei'),
+    dir3Code: text('dir3_code'),
+    bmeTicker: text('bme_ticker'),
+    orgType: text('org_type').notNull(), // company | public_body | public_company | party | foundation | union | employer_org | ngo | ute
+    countryCode: text('country_code').notNull().default('ES'),
+    isIbex35: boolean('is_ibex35').notNull().default(false),
+    isStateOwned: boolean('is_state_owned').notNull().default(false),
+    parentOrgId: integer('parent_org_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('organizations_slug_idx').on(t.slug),
+    index('organizations_tax_id_idx').on(t.taxId),
+    index('organizations_bme_ticker_idx').on(t.bmeTicker),
+  ],
+);
+
+// 6. Normas y disposiciones del BOE (base para Fase 1)
+export const legalActs = pgTable(
+  'legal_acts',
+  {
+    id: serial('id').primaryKey(),
+    boeId: text('boe_id').notNull(),
+    title: text('title').notNull(),
+    department: text('department'),
+    rank: text('rank'),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    sourceUrl: text('source_url').notNull(),
+    summary: text('summary'),
+    reviewStatus: text('review_status').notNull().default('raw'), // raw | draft_ai | published
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('legal_acts_boe_id_idx').on(t.boeId),
+    index('legal_acts_published_idx').on(t.publishedAt),
+  ],
+);
+
+// 7. Cola de curación asistida por IA (Human-in-the-loop)
+export const aiReviewQueue = pgTable(
+  'ai_review_queue',
+  {
+    id: serial('id').primaryKey(),
+    taskType: text('task_type').notNull(), // manifesto_extraction | commitment_match | boe_classification | entity_resolution | news_linking
+    targetTable: text('target_table').notNull(),
+    targetId: integer('target_id'),
+    proposedPayload: jsonb('proposed_payload').$type<Record<string, unknown>>().notNull(),
+    evidenceCitations: jsonb('evidence_citations').$type<Array<Record<string, unknown>>>().default([]),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    confidence: numeric('confidence', { precision: 4, scale: 3 }),
+    status: text('status').notNull().default('pending'), // pending | approved | rejected | edited
+    reviewerNotes: text('reviewer_notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('ai_review_status_idx').on(t.status),
+    index('ai_review_task_idx').on(t.taskType),
+  ],
+);
+
+// 8. Registro de ejecuciones de extractores (auditoría de pipelines)
+export const ingestionRuns = pgTable(
+  'ingestion_runs',
+  {
+    id: serial('id').primaryKey(),
+    jobName: text('job_name').notNull(),
+    sourceSlug: text('source_slug'),
+    status: text('status').notNull().default('running'), // running | succeeded | partial | failed
+    itemsProcessed: integer('items_processed').notNull().default(0),
+    itemsCreated: integer('items_created').notNull().default(0),
+    itemsUpdated: integer('items_updated').notNull().default(0),
+    errorMessage: text('error_message'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('ingestion_runs_job_idx').on(t.jobName, t.startedAt)],
+);

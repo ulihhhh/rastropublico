@@ -1,0 +1,18 @@
+[build]
+  command = "npm --workspace=@rastropublico/db run build && npm --workspace=@rastropublico/web run build"
+  publish = "apps/web/dist"
+
+[functions]
+  directory = "apps/api/src"
+  included_files = ["packages/db/dist/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/netlify/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

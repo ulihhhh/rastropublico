@@ -1,0 +1,43 @@
+# Rastro Público
+
+Observatorio cívico y base de conocimiento en TypeScript sobre programas electorales, legislación (BOE), actividad parlamentaria (Congreso/Senado), contratación pública (PLACSP), subvenciones (BDNS), cuentas públicas, empresas (SEPI/IBEX 35) y eje Estado ↔ CCAA en España.
+
+## Stack
+
+- **Frontend:** Vite + React + TypeScript (`apps/web`)
+- **API:** Hono (`apps/api`, ejecutable en Node local o Netlify Functions)
+- **Base de datos:** PostgreSQL 18 + `pgvector` + `unaccent` + `pg_trgm` con Drizzle ORM (`packages/db`)
+- **Extractores y capa IA agnóstica:** Node + TypeScript (`packages/workers`) — compatible con Ollama local, OpenAI-compatible o Gemini vía `.env`
+- **Archivo programático:** `docs/programas/2026-11-29/` (PDFs originales + `manifest.json` con hashes `SHA-256`)
+
+## Arranque en local (macOS con Homebrew)
+
+1. Asegúrate de tener PostgreSQL 18 en marcha:
+   ```bash
+   brew services start postgresql@18
+   ```
+2. Instala dependencias:
+   ```bash
+   npm install
+   ```
+3. Empuja el esquema y carga la semilla inicial del 29-N:
+   ```bash
+   npm run db:push
+   npm run db:seed
+   ```
+4. Archiva/indexa los PDFs de programas electorales del 29-N:
+   ```bash
+   npm run worker -- archive-manifestos
+   ```
+5. Arranca la API y la web en dos terminales:
+   ```bash
+   npm run dev:api   # http://localhost:3001
+   npm run dev:web   # http://localhost:5173
+   ```
+
+## Comandos útiles
+
+- `npm run typecheck` — comprobación de tipos en todo el monorepo
+- `npm run build` — compila todos los workspaces
+- `npm run db:studio` — abre Drizzle Studio para explorar las tablas
+- `npm run worker -- archive-manifestos` — descarga o indexa PDFs en `docs/programas/2026-11-29/` y actualiza `manifest.json` + hashes `SHA-256`
