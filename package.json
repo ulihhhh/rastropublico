@@ -12,6 +12,7 @@
     "dev:web": "npm --workspace=@rastropublico/web run dev",
     "build": "npm --workspace=@rastropublico/db run build && npm --workspace=@rastropublico/api run build && npm --workspace=@rastropublico/workers run build && npm --workspace=@rastropublico/web run build",
     "typecheck": "npm --workspaces --if-present run typecheck",
+    "test": "npm --workspaces --if-present run test",
     "db:push": "npm --workspace=@rastropublico/db run push",
     "db:seed": "npm --workspace=@rastropublico/db run seed",
     "db:studio": "npm --workspace=@rastropublico/db run studio",

@@ -1,10 +1,21 @@
-import type { ZodType } from 'zod';
+import type { ZodType, ZodTypeDef } from 'zod';
 import type { AIConfig, AIProvider, AIProviderKind } from './types.js';
 
 function stripJsonFences(raw: string): string {
   const trimmed = raw.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1].trim() : trimmed;
+  const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = match ? match[1].trim() : trimmed;
+  try {
+    JSON.parse(candidate);
+    return candidate;
+  } catch {
+    const firstBrace = candidate.indexOf('{');
+    const lastBrace = candidate.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return candidate.slice(firstBrace, lastBrace + 1);
+    }
+    return candidate;
+  }
 }
 
 class OllamaProvider implements AIProvider {
@@ -22,8 +33,9 @@ class OllamaProvider implements AIProvider {
   async generateStructured<T>(input: {
     system: string;
     prompt: string;
-    schema: ZodType<T>;
+    schema: ZodType<T, ZodTypeDef, unknown>;
   }): Promise<T> {
+    const isThinkingModel = /^(qwen3|deepseek-r1)/i.test(this.model);
     const res = await fetch(`${this.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -31,6 +43,8 @@ class OllamaProvider implements AIProvider {
         model: this.model,
         stream: false,
         format: 'json',
+        ...(isThinkingModel ? { think: false } : {}),
+        options: { temperature: 0.1 },
         messages: [
           { role: 'system', content: input.system },
           { role: 'user', content: input.prompt },
@@ -82,7 +96,7 @@ class OpenAICompatibleProvider implements AIProvider {
   async generateStructured<T>(input: {
     system: string;
     prompt: string;
-    schema: ZodType<T>;
+    schema: ZodType<T, ZodTypeDef, unknown>;
   }): Promise<T> {
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
@@ -150,7 +164,7 @@ class GeminiProvider implements AIProvider {
   async generateStructured<T>(input: {
     system: string;
     prompt: string;
-    schema: ZodType<T>;
+    schema: ZodType<T, ZodTypeDef, unknown>;
   }): Promise<T> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
     const res = await fetch(url, {

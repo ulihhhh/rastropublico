@@ -6,11 +6,25 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [Unreleased]
 
-### Planificado
-- Descarga e indexación de los 5 programas electorales pendientes del 29-N (ERC, Frente Amplio, EH Bildu, Junts, PNV).
-- Worker de extracción de compromisos atómicos con citas literales y embeddings `pgvector` (`extract-manifesto`).
-- Acciones autenticadas de curación (aprobar, editar, rechazar) en `/api/admin/review-queue` y en la interfaz web.
-- Ingesta diaria de disposiciones del BOE (Fase 1).
+### Añadido
+- **Línea base completa de 350 escaños (29-N 2026)** en `packages/db/src/seed.ts`: añadidos Adelante Andalucía (4), Compromís - Front Valencià (3), BNG (3) y Coalición Canaria (2), más votos y porcentaje de UPN-PP y 12 fichas de programas electorales.
+- **Archivo programático ampliado (6/12 archivados):** descargados y verificados con `SHA-256` y conteo exacto de páginas los PDFs oficiales de Frente Amplio (158 págs.), Junts (90 págs.) y Coalición Canaria (23 págs.), además de añadir conteo de páginas a PP (82), PSOE (114) y Vox (66).
+- **Autodetección segura de enlaces PDF y conteo de páginas** (`unpdf`) en `archive-manifestos.ts`, con exclusión de avisos legales/RGPD y convocatorias anteriores.
+- **Worker `extract-manifesto`** (`packages/workers/src/jobs/extract-manifesto.ts`): lectura página a página con `unpdf`, troceado configurable (`--party`, `--from-page`, `--limit-pages`, `--model`, `--provider`, `--skip-embeddings`, `--dry-run`), extracción estructurada validada con Zod, deduplicación, embeddings `pgvector` opcionales e inserción transaccional en `manifesto_commitments` (`draft_ai`) y `ai_review_queue` (`pending`).
+- **Soporte para modelos *thinking* en Ollama** (p. ej. `qwen3.5:9b`) y parser JSON más robusto en `packages/workers/src/ai/provider.ts`.
+- **API de compromisos y curación humana** (`apps/api/src/app.ts`):
+  - `GET /api/commitments` con filtros por partido, área temática, estado de revisión y búsqueda libre.
+  - `POST /api/admin/review-queue/:id/decision` (`approve`, `edit`, `reject`) con transacción hacia `manifesto_commitments` y autenticación opcional mediante `ADMIN_API_TOKEN` (comparación en tiempo constante).
+- **Interfaz interactiva en `apps/web`**:
+  - Nueva pestaña **Compromisos** con buscador y filtros combinables.
+  - Pestaña **Curación IA** interactiva con edición en línea de área, tipo de acción, página, resumen y cita literal, notas de revisión, botones de aprobar/editar/rechazar y campo opcional de token admin.
+  - Columna de páginas en la pestaña **Programas**.
+- **Suite inicial de tests unitarios** (`npm test` con `node:test`): 12 tests cubriendo validación de decisiones, autenticación admin, detección de enlaces PDF, troceado de páginas, deduplicación y validación de esquemas.
+
+### Planificado (Fase 1)
+- Ingesta diaria de disposiciones del BOE hacia `legal_acts` y clasificación asistida por IA (`boe_classification`).
+- Cruce semántico BOE ↔ `manifesto_commitments` mediante `pgvector` (`commitment_match`).
+- Completar manualmente los 6 PDFs aún sin enlace directo en web (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`).
 
 ## [0.1.0] - 2026-11-30
 

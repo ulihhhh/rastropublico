@@ -37,7 +37,15 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 
 ## Comandos útiles
 
+- `npm test` — ejecuta la suite de tests unitarios (`api` y `workers`)
 - `npm run typecheck` — comprobación de tipos en todo el monorepo
 - `npm run build` — compila todos los workspaces
 - `npm run db:studio` — abre Drizzle Studio para explorar las tablas
-- `npm run worker -- archive-manifestos` — descarga o indexa PDFs en `docs/programas/2026-11-29/` y actualiza `manifest.json` + hashes `SHA-256`
+- `npm run worker -- archive-manifestos` — descarga o indexa PDFs en `docs/programas/2026-11-29/`, cuenta páginas y actualiza `manifest.json` + hashes `SHA-256`
+- `npm run worker -- extract-manifesto --party=pp --from-page=15 --limit-pages=4 --model=qwen3.5:9b --skip-embeddings` — extrae compromisos atómicos de los PDFs archivados y los envía a `ai_review_queue`
+
+## Documentación
+
+- [Plan del proyecto (`docs/PLAN.md`)](docs/PLAN.md)
+- [Estado actual (`docs/CURRENT_STATE.md`)](docs/CURRENT_STATE.md)
+- [Historial de cambios (`docs/CHANGELOG.md`)](docs/CHANGELOG.md)

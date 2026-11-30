@@ -6,3 +6,5 @@ data/cache/
 *.log
 .DS_Store
 .netlify/
+# PDFs >50 MB (verificados por SHA-256 en manifest.json y descargables con archive-manifestos)
+docs/programas/2026-11-29/cc-electoral_manifesto.pdf

@@ -1,4 +1,4 @@
-import type { ZodType } from 'zod';
+import type { ZodType, ZodTypeDef } from 'zod';
 
 export type AIProviderKind = 'ollama' | 'openai-compatible' | 'gemini';
 
@@ -17,7 +17,7 @@ export interface AIProvider {
   generateStructured<T>(input: {
     system: string;
     prompt: string;
-    schema: ZodType<T>;
+    schema: ZodType<T, ZodTypeDef, unknown>;
   }): Promise<T>;
   embed(text: string): Promise<number[]>;
 }

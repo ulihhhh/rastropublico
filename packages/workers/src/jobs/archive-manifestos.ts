@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db, ingestionRuns, manifestoDocuments, parties } from '@rastropublico/db';
 import { eq } from 'drizzle-orm';
+import { getDocumentProxy } from 'unpdf';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ARCHIVE_DIR = path.join(REPO_ROOT, 'docs', 'programas', '2026-11-29');
@@ -16,8 +17,105 @@ interface ArchiveEntry {
   localRelPath: string | null;
   sha256: string | null;
   fileSizeBytes: number | null;
+  pageCount: number | null;
   status: string;
   downloadedAt: string | null;
+}
+
+const PDF_LINK_KEYWORDS = [
+  'programa',
+  '29n',
+  '29-n',
+  '2026',
+  'generales',
+  'congreso',
+  'manifest',
+  'propuestas',
+  'mesures',
+  'propostes',
+  'egitasmo',
+];
+
+const EXCLUDED_PDF_PATTERNS = [
+  'legal',
+  'privacidad',
+  'estatutos',
+  'tratamendu',
+  'rgpd',
+  'gdpr',
+  'cookies',
+  'aviso',
+  'transparencia',
+  '2019',
+  '2020',
+  '2021',
+  '2022',
+  '2023',
+  '2024',
+  '2025',
+];
+
+export function extractBestPdfUrlFromHtml(html: string, baseUrl: string): string | null {
+  const hrefRegex = /href\s*=\s*["']([^"'#]+\.pdf(?:\?[^"']*)?)["']/gi;
+  const candidates: Array<{ url: string; score: number }> = [];
+  const seen = new Set<string>();
+
+  for (const match of html.matchAll(hrefRegex)) {
+    const rawHref = match[1]?.trim();
+    if (!rawHref) continue;
+    let resolved: string;
+    try {
+      resolved = new URL(rawHref, baseUrl).toString();
+    } catch {
+      continue;
+    }
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+
+    const lower = resolved.toLowerCase();
+    if (EXCLUDED_PDF_PATTERNS.some((bad) => lower.includes(bad))) {
+      continue;
+    }
+
+    let score = 0;
+    for (const kw of PDF_LINK_KEYWORDS) {
+      if (lower.includes(kw)) score += 3;
+    }
+    if (lower.includes('resumen') || lower.includes('infografia')) score -= 1;
+    if (lower.includes('completo') || lower.includes('electoral')) score += 4;
+    candidates.push({ url: resolved, score });
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0] && candidates[0].score > 0 ? candidates[0].url : null;
+}
+
+async function discoverPdfUrl(pageUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(pageUrl, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(12000),
+      headers: {
+        'User-Agent': 'RastroPublico/0.1 (Observatorio civico; archivo programas 29-N)',
+        Accept: 'text/html,application/xhtml+xml,*/*',
+      },
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    return extractBestPdfUrlFromHtml(html, res.url || pageUrl);
+  } catch {
+    return null;
+  }
+}
+
+async function countPdfPages(buf: Buffer): Promise<number | null> {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(buf));
+    const count = pdf.numPages;
+    return Number.isInteger(count) && count > 0 ? count : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function runArchiveManifestos(): Promise<void> {
@@ -52,7 +150,6 @@ export async function runArchiveManifestos(): Promise<void> {
       const absPath = path.join(ARCHIVE_DIR, targetFilename);
       const relPath = path.relative(REPO_ROOT, absPath);
 
-      // Si ya existe localmente (descargado antes o colocado a mano), calculamos hash e indexamos
       let existingBuffer: Buffer | null = null;
       try {
         existingBuffer = await fs.readFile(absPath);
@@ -64,12 +161,22 @@ export async function runArchiveManifestos(): Promise<void> {
       let status = doc.status;
       let downloadedAt = doc.downloadedAt;
       let notes = doc.notes;
+      let officialUrl = doc.officialUrl;
 
-      if (!finalBuffer && doc.officialUrl) {
-        console.log(`Descargando ${party.shortName}: ${doc.officialUrl}`);
+      if (!finalBuffer && !officialUrl && doc.fallbackPageUrl) {
+        const discovered = await discoverPdfUrl(doc.fallbackPageUrl);
+        if (discovered) {
+          console.log(`PDF detectado en ${party.shortName}: ${discovered}`);
+          officialUrl = discovered;
+        }
+      }
+
+      if (!finalBuffer && officialUrl) {
+        console.log(`Descargando ${party.shortName}: ${officialUrl}`);
         try {
-          const res = await fetch(doc.officialUrl, {
+          const res = await fetch(officialUrl, {
             redirect: 'follow',
+            signal: AbortSignal.timeout(30000),
             headers: {
               'User-Agent': 'RastroPublico/0.1 (Observatorio civico; archivo programas 29-N)',
               Accept: 'application/pdf,*/*',
@@ -110,20 +217,30 @@ export async function runArchiveManifestos(): Promise<void> {
 
       let sha256: string | null = doc.sha256;
       let fileSizeBytes: number | null = doc.fileSizeBytes;
+      let pageCount: number | null = doc.pageCount;
       let savedRelPath: string | null = doc.localRelPath;
 
       if (finalBuffer) {
         sha256 = crypto.createHash('sha256').update(finalBuffer).digest('hex');
         fileSizeBytes = finalBuffer.length;
         savedRelPath = relPath;
+        if (!pageCount) {
+          pageCount = await countPdfPages(finalBuffer);
+          if (pageCount) {
+            updated += 1;
+            console.log(`  Páginas (${party.shortName}): ${pageCount}`);
+          }
+        }
       }
 
       await db
         .update(manifestoDocuments)
         .set({
+          officialUrl,
           localRelPath: savedRelPath,
           sha256,
           fileSizeBytes,
+          pageCount,
           status,
           downloadedAt,
           notes,
@@ -134,11 +251,12 @@ export async function runArchiveManifestos(): Promise<void> {
         partySlug: party.slug,
         partyName: party.shortName,
         title: doc.title,
-        officialUrl: doc.officialUrl,
+        officialUrl,
         fallbackPageUrl: doc.fallbackPageUrl,
         localRelPath: savedRelPath,
         sha256,
         fileSizeBytes,
+        pageCount,
         status,
         downloadedAt: downloadedAt ? downloadedAt.toISOString() : null,
       });

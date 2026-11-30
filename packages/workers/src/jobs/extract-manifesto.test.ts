@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { extractBestPdfUrlFromHtml } from './archive-manifestos.js';
+import {
+  chunkManifestoPages,
+  ExtractedBatchSchema,
+  normalizeForDedup,
+} from './extract-manifesto.js';
+
+describe('extractBestPdfUrlFromHtml', () => {
+  it('prioriza enlaces al programa electoral completo sobre avisos legales', () => {
+    const html = `
+      <a href="/legal/privacidad.pdf">Privacidad</a>
+      <a href="/docs/resumen-2026.pdf">Resumen</a>
+      <a href="/pdf/programa-electoral-completo-29n-2026.pdf">Programa completo</a>
+    `;
+    const best = extractBestPdfUrlFromHtml(html, 'https://partido.example/campana');
+    assert.equal(best, 'https://partido.example/pdf/programa-electoral-completo-29n-2026.pdf');
+  });
+
+  it('descarta avisos RGPD y documentos de convocatorias anteriores (p. ej. 2024)', () => {
+    const html = `
+      <a href="/dokumentuak/tratamendu-jardueren-erregistroa.pdf">RGPD</a>
+      <a href="/files/2024/07/09/EFA-Election-Manifesto-2024_EN.pdf">EFA 2024</a>
+    `;
+    assert.equal(extractBestPdfUrlFromHtml(html, 'https://partido.example'), null);
+  });
+
+  it('devuelve null si no hay enlaces PDF válidos', () => {
+    assert.equal(extractBestPdfUrlFromHtml('<a href="/about">Info</a>', 'https://partido.example'), null);
+  });
+});
+
+describe('chunkManifestoPages', () => {
+  it('filtra páginas vacías/cortas y agrupa respetando límites y números de página', () => {
+    const pages = [
+      'Portada',
+      'A'.repeat(220),
+      'B'.repeat(220),
+      'C'.repeat(220),
+    ];
+    const chunks = chunkManifestoPages(pages, { pagesPerChunk: 2, minPageChars: 140 });
+    assert.equal(chunks.length, 2);
+    assert.equal(chunks[0].startPage, 2);
+    assert.equal(chunks[0].endPage, 3);
+    assert.match(chunks[0].text, /\[PÁGINA 2\]/);
+    assert.match(chunks[0].text, /\[PÁGINA 3\]/);
+    assert.equal(chunks[1].startPage, 4);
+    assert.equal(chunks[1].endPage, 4);
+  });
+
+  it('respeta fromPage y limitPages', () => {
+    const pages = Array.from({ length: 10 }, (_, i) => `Contenido página ${i + 1} `.repeat(20));
+    const chunks = chunkManifestoPages(pages, { fromPage: 4, limitPages: 3, pagesPerChunk: 2 });
+    assert.equal(chunks.length, 2);
+    assert.equal(chunks[0].startPage, 4);
+    assert.equal(chunks[0].endPage, 5);
+    assert.equal(chunks[1].startPage, 6);
+    assert.equal(chunks[1].endPage, 6);
+  });
+});
+
+describe('ExtractedBatchSchema & normalizeForDedup', () => {
+  it('normaliza acentos y puntuación para deduplicar compromisos', () => {
+    assert.equal(
+      normalizeForDedup('¡Reducción del IRPF, en un 10%!'),
+      normalizeForDedup('reduccion del irpf en un 10'),
+    );
+  });
+
+  it('aplica fallbacks seguros a áreas o acciones no reconocidas', () => {
+    const parsed = ExtractedBatchSchema.parse({
+      commitments: [
+        {
+          policyArea: 'area_inventada',
+          actionType: 'accion_rara',
+          summary: 'Aprobar una nueva ley de vivienda pública asequible.',
+          verbatimQuote: 'Aprobaremos una nueva ley estatal de vivienda pública asequible.',
+          pageNumber: '17',
+          confidence: '0.88',
+        },
+      ],
+    });
+    assert.equal(parsed.commitments.length, 1);
+    assert.equal(parsed.commitments[0].policyArea, 'otros');
+    assert.equal(parsed.commitments[0].actionType, 'other');
+    assert.equal(parsed.commitments[0].pageNumber, 17);
+    assert.equal(parsed.commitments[0].confidence, 0.88);
+  });
+});

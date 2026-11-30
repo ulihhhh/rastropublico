@@ -26,20 +26,21 @@ Monorepo TypeScript con npm workspaces:
 
 ## 3. Hoja de ruta por fases
 
-### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(en curso)*
+### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(cierre técnico completado; pendiente solo PDFs manuales y CERA)*
 
 Objetivo: disponer de la infraestructura base, el archivo verificado de programas electorales y el primer flujo completo de extracción y curación humana.
 
 - [x] Estructura de monorepo, configuración TypeScript y despliegue base en Netlify.
 - [x] Esquema inicial en PostgreSQL + Drizzle (`sources`, `parties`, `manifesto_documents`, `manifesto_commitments`, `organizations`, `legal_acts`, `ai_review_queue`, `ingestion_runs`).
-- [x] Seed inicial con 15 fuentes oficiales, 9 formaciones (escrutinio provisional 29-N) y 8 fichas programáticas.
-- [x] Worker `archive-manifestos` con descarga verificada, `SHA-256` y `manifest.json` (PP, PSOE y Vox archivados).
-- [x] Capa de IA agnóstica (`ollama`, `openai-compatible`, `gemini`) con salida estructurada y embeddings.
-- [x] API de lectura y panel inicial en React con 4 pestañas (*Resumen 29-N*, *Programas*, *Fuentes oficiales*, *Curación IA*).
-- [ ] Completar el archivo de los 5 PDFs pendientes (`erc`, `frente-amplio`, `eh-bildu`, `junts`, `pnv`).
-- [ ] Consolidar el escrutinio definitivo (voto CERA y 350 escaños completos), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
-- [ ] Implementar el worker `extract-manifesto` (`manifesto_extraction`): troceado por páginas de PDFs, extracción de compromisos atómicos con cita literal y número de página, cálculo de embeddings `pgvector` y volcado a `ai_review_queue`.
-- [ ] Implementar endpoints autenticados de curación (`POST/PATCH` sobre `/api/admin/review-queue`) y acciones de aprobar/editar/rechazar en la pestaña *Curación IA*.
+- [x] Seed inicial con 15 fuentes oficiales, 13 formaciones (**350/350 escaños** provisionales del 29-N) y 12 fichas programáticas.
+- [x] Worker `archive-manifestos` con descarga verificada, autodetección de enlaces PDF con filtros anti-falsos positivos, conteo de páginas (`unpdf`), `SHA-256` y `manifest.json` (6 programas archivados: PP, PSOE, Vox, Frente Amplio, Junts y Coalición Canaria).
+- [x] Capa de IA agnóstica (`ollama`, `openai-compatible`, `gemini`) con salida estructurada y embeddings (compatible con modelos *thinking* como `qwen3.5`).
+- [x] Worker `extract-manifesto` (`manifesto_extraction`): extracción página a página con `unpdf`, validación Zod, deduplicación, embeddings opcionales `pgvector`, inserción en `manifesto_commitments` (`draft_ai`) y volcado a `ai_review_queue`.
+- [x] Endpoints autenticados de curación (`POST /api/admin/review-queue/:id/decision` con `ADMIN_API_TOKEN` opcional) + consulta filtrable de compromisos (`GET /api/commitments`).
+- [x] Frontend React con 5 pestañas (*Resumen 29-N*, *Programas*, *Compromisos*, *Fuentes oficiales*, *Curación IA* interactiva con edición en línea, aprobación y rechazo).
+- [x] Suite inicial de tests unitarios (`npm test` con `node:test` en `api` y `workers`).
+- [ ] Completar manualmente los 6 PDFs aún sin enlace directo en web (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`).
+- [ ] Consolidar el escrutinio definitivo (voto CERA), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
 
 ### Fase 1 — Legislación (BOE) y seguimiento de promesas
 
