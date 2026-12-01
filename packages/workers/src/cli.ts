@@ -86,6 +86,9 @@ async function main() {
     }
     case 'match-boe': {
       const boeId = args.find((a) => a.startsWith('--boe-id='))?.slice('--boe-id='.length).trim();
+      const from = args.find((a) => a.startsWith('--from='))?.slice('--from='.length).trim();
+      const to = args.find((a) => a.startsWith('--to='))?.slice('--to='.length).trim();
+      const termSlug = args.find((a) => a.startsWith('--term='))?.slice('--term='.length).trim();
       const daysRaw = args.find((a) => a.startsWith('--days='))?.slice('--days='.length).trim();
       const minScoreRaw = args
         .find((a) => a.startsWith('--min-score='))
@@ -97,9 +100,14 @@ async function main() {
         .trim();
       await runMatchBoe({
         boeId,
+        from,
+        to,
+        termSlug,
         days: daysRaw ? Number(daysRaw) : undefined,
         minScore: minScoreRaw ? Number(minScoreRaw) : undefined,
         maxPerAct: maxPerActRaw ? Number(maxPerActRaw) : undefined,
+        includeOpposition: args.includes('--include-opposition'),
+        includeParliamentaryOpposition: args.includes('--include-parliamentary-opposition'),
       });
       break;
     }

@@ -556,6 +556,9 @@ export function App() {
   const [boeSection, setBoeSection] = useState('all');
   const [boeRank, setBoeRank] = useState('all');
   const [boeArea, setBoeArea] = useState('all');
+  const [boeTerm, setBoeTerm] = useState('all');
+  const [boeFrom, setBoeFrom] = useState('');
+  const [boeTo, setBoeTo] = useState('');
   const [boeRelevantOnly, setBoeRelevantOnly] = useState(false);
   const [boeQuery, setBoeQuery] = useState('');
 
@@ -638,6 +641,9 @@ export function App() {
         section: boeSection,
         rank: boeRank,
         policyArea: boeArea,
+        term: boeTerm,
+        from: boeFrom,
+        to: boeTo,
         relevantOnly: boeRelevantOnly,
         q: boeQuery,
         limit: BOE_PAGE_SIZE,
@@ -651,7 +657,7 @@ export function App() {
     } finally {
       setBoeLoading(false);
     }
-  }, [boeSection, boeRank, boeArea, boeRelevantOnly, boeQuery, boeOffset]);
+  }, [boeSection, boeRank, boeArea, boeTerm, boeFrom, boeTo, boeRelevantOnly, boeQuery, boeOffset]);
 
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
@@ -1362,6 +1368,49 @@ export function App() {
                 </div>
 
                 <div className="filters-bar">
+                  {data.governmentTerms.length > 0 && (
+                    <select
+                      className="select"
+                      aria-label="Filtrar por mandato de Gobierno"
+                      value={boeTerm}
+                      onChange={(e) => {
+                        setBoeTerm(e.target.value);
+                        setBoeOffset(0);
+                      }}
+                    >
+                      <option value="all">Todos los mandatos</option>
+                      {data.governmentTerms.map((t) => (
+                        <option key={t.slug} value={t.slug}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <input
+                    type="date"
+                    className="input"
+                    aria-label="Fecha BOE desde"
+                    title="Publicado desde"
+                    value={boeFrom}
+                    onChange={(e) => {
+                      setBoeFrom(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  />
+
+                  <input
+                    type="date"
+                    className="input"
+                    aria-label="Fecha BOE hasta"
+                    title="Publicado hasta"
+                    value={boeTo}
+                    onChange={(e) => {
+                      setBoeTo(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  />
+
                   <select
                     className="select"
                     aria-label="Filtrar por sección BOE"
@@ -1458,6 +1507,13 @@ export function App() {
                             {act.policyArea && (
                               <span className="badge muted">
                                 {POLICY_AREA_LABELS[act.policyArea] ?? act.policyArea}
+                              </span>
+                            )}
+                            {act.governmentTerm && (
+                              <span className="badge warn" title={act.governmentTerm.name}>
+                                {act.governmentTerm.status === 'outgoing'
+                                  ? 'Gob. saliente'
+                                  : act.governmentTerm.name}
                               </span>
                             )}
                             {!act.isRelevant && <span className="badge muted">Trámite / menor</span>}

@@ -1,4 +1,4 @@
-import { db, manifestoDocuments, parties, pool, sources } from './index.js';
+import { db, governmentTerms, manifestoDocuments, parties, pool, sources } from './index.js';
 
 const OFFICIAL_SOURCES = [
   {
@@ -369,6 +369,20 @@ const MANIFESTOS_29N = [
   },
 ] as const;
 
+const GOVERNMENT_TERMS = [
+  {
+    slug: 'xv-legislatura-saliente',
+    name: 'Gobierno saliente / en funciones (XV Legislatura)',
+    legislature: 'XV',
+    status: 'outgoing',
+    startsAt: new Date('2023-11-17T00:00:00Z'),
+    endsAt: null as Date | null,
+    governingPartySlugs: ['psoe'],
+    notes:
+      'Gobierno en funciones hasta la toma de posesión del nuevo Ejecutivo surgido del 29-N 2026. Al producirse la investidura, fijar ends_at y abrir el tramo xvi-legislatura-29n.',
+  },
+] as const;
+
 async function main() {
   console.log('Sembrando fuentes oficiales...');
   for (const src of OFFICIAL_SOURCES) {
@@ -439,6 +453,33 @@ async function main() {
           officialUrl: doc.officialUrl,
           fallbackPageUrl: doc.fallbackPageUrl,
           notes: doc.notes,
+        },
+      });
+  }
+
+  console.log('Sembrando mandatos de Gobierno...');
+  for (const term of GOVERNMENT_TERMS) {
+    await db
+      .insert(governmentTerms)
+      .values({
+        slug: term.slug,
+        name: term.name,
+        legislature: term.legislature,
+        status: term.status,
+        startsAt: term.startsAt,
+        endsAt: term.endsAt,
+        governingPartySlugs: [...term.governingPartySlugs],
+        notes: term.notes,
+      })
+      .onConflictDoUpdate({
+        target: governmentTerms.slug,
+        set: {
+          name: term.name,
+          legislature: term.legislature,
+          status: term.status,
+          startsAt: term.startsAt,
+          governingPartySlugs: [...term.governingPartySlugs],
+          notes: term.notes,
         },
       });
   }

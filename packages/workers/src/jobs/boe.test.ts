@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  isPartyEligibleForBoeMatch,
+  resolveGovernmentTermForDate,
+  type GovernmentTermRecord,
+} from '@rastropublico/db';
+import {
   classifyBoePolicyArea,
   extractLegalRank,
   isSubstantiveBoeAct,
@@ -155,5 +160,86 @@ describe('match-boe motor léxico TF-IDF', () => {
     assert.equal(matches[0].commitmentId, 1);
     assert.equal(matches[0].relationType, 'enacts');
     assert.ok(matches[0].score >= 0.45);
+  });
+
+  it('filtra automáticamente partidos fuera del Gobierno activo en la fecha del BOE', () => {
+    const terms: GovernmentTermRecord[] = [
+      {
+        slug: 'xv-saliente',
+        name: 'Gobierno saliente (XV)',
+        legislature: 'XV',
+        status: 'outgoing',
+        startsAt: new Date('2023-11-17T00:00:00Z'),
+        endsAt: new Date('2027-01-14T23:59:59Z'),
+        governingPartySlugs: ['psoe'],
+      },
+      {
+        slug: 'xvi-29n',
+        name: 'Gobierno XVI Legislatura',
+        legislature: 'XVI',
+        status: 'active',
+        startsAt: new Date('2027-01-15T00:00:00Z'),
+        endsAt: null,
+        governingPartySlugs: ['pp'],
+      },
+    ];
+
+    const dec2026 = new Date('2026-11-27T08:00:00Z');
+    const feb2027 = new Date('2027-02-10T08:00:00Z');
+
+    assert.equal(resolveGovernmentTermForDate(dec2026, terms)?.slug, 'xv-saliente');
+    assert.equal(resolveGovernmentTermForDate(feb2027, terms)?.slug, 'xvi-29n');
+
+    // En noviembre 2026 solo PSOE gobierna -> PP no es elegible para Real Decreto
+    assert.equal(
+      isPartyEligibleForBoeMatch({
+        partySlug: 'pp',
+        actPublishedAt: dec2026,
+        actRank: 'Real Decreto',
+        terms,
+      }).eligible,
+      false,
+    );
+    assert.equal(
+      isPartyEligibleForBoeMatch({
+        partySlug: 'psoe',
+        actPublishedAt: dec2026,
+        actRank: 'Real Decreto',
+        terms,
+      }).eligible,
+      true,
+    );
+
+    // Tras investidura en febrero 2027, gobierna PP -> PSOE ya no es elegible para decretos
+    assert.equal(
+      isPartyEligibleForBoeMatch({
+        partySlug: 'pp',
+        actPublishedAt: feb2027,
+        actRank: 'Real Decreto',
+        terms,
+      }).eligible,
+      true,
+    );
+    assert.equal(
+      isPartyEligibleForBoeMatch({
+        partySlug: 'psoe',
+        actPublishedAt: feb2027,
+        actRank: 'Real Decreto',
+        terms,
+      }).eligible,
+      false,
+    );
+
+    // Ley de Cortes con oposición parlamentaria habilitada sí permite evaluación
+    assert.equal(
+      isPartyEligibleForBoeMatch({
+        partySlug: 'psoe',
+        actPublishedAt: feb2027,
+        actRank: 'Ley',
+        terms,
+        includeParliamentaryOpposition: true,
+      }).eligible,
+      true,
+    );
   });
 });

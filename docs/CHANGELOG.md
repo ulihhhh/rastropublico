@@ -7,6 +7,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Reglas de Gobierno activo y ventanas temporales (`government_terms`):**
+  - Nueva tabla `government_terms` (migración `packages/db/migrations/0004_government_terms.sql`), semilla del tramo `xv-legislatura-saliente` y módulo compartido `packages/db/src/governance.ts` (`resolveGovernmentTermForDate`, `isPartyEligibleForBoeMatch`).
+  - `match-boe` filtra automáticamente por los partidos en el Gobierno activo en la fecha de publicación del BOE (añadidas opciones `--term`, `--from`, `--to`, `--include-opposition`, `--include-parliamentary-opposition`).
+  - Nuevo endpoint `GET /api/governments`, filtro `?term=` y fechas `from`/`to` en `GET /api/boe` y en la pestaña **BOE** con insignia de mandato.
 - **Fase 1 — Ingesta del BOE y cruce con compromisos (coste 0 €):**
   - Esquema y migración `packages/db/migrations/0003_phase1_boe_and_matches.sql`: ampliada `legal_acts` (`section_code`, `section_name`, `epigraph`, `policy_area`, `pdf_url`, `xml_url`, `is_relevant`) y creada la tabla `commitment_legal_matches`.
   - Worker `ingest-boe` (`packages/workers/src/jobs/ingest-boe.ts`): consulta la API oficial de Datos Abiertos de AEBOE (`sumario/YYYYMMDD`), extrae rango normativo, clasifica en las 17 áreas temáticas y filtra ruido de sección III (483 normas reales ingeridas de los últimos 14 días, 174 sustantivas).

@@ -135,6 +135,18 @@ export interface PaginatedResponse<T> {
   offset: number;
 }
 
+export interface GovernmentTermRow {
+  id: number;
+  slug: string;
+  name: string;
+  legislature: string;
+  status: string;
+  startsAt: string;
+  endsAt: string | null;
+  governingPartySlugs: string[];
+  notes: string | null;
+}
+
 export interface BoeActMatchRow {
   id: number;
   legalActId: number;
@@ -167,6 +179,12 @@ export interface BoeActRow {
   isRelevant: boolean;
   summary: string | null;
   reviewStatus: string;
+  governmentTerm: {
+    slug: string;
+    name: string;
+    status: string;
+    governingPartySlugs: string[];
+  } | null;
   matches: BoeActMatchRow[];
 }
 
@@ -194,6 +212,7 @@ export interface OverviewResponse {
   parties: PartyRow[];
   manifestos: ManifestoRow[];
   sources: SourceRow[];
+  governmentTerms: GovernmentTermRow[];
   recentRuns: IngestionRunRow[];
   pendingReviews: ReviewQueueItem[];
 }
@@ -252,6 +271,9 @@ export async function fetchBoeActs(filters: {
   section?: string;
   rank?: string;
   policyArea?: string;
+  term?: string;
+  from?: string;
+  to?: string;
   relevantOnly?: boolean;
   q?: string;
   limit?: number;
@@ -263,6 +285,9 @@ export async function fetchBoeActs(filters: {
   if (filters.policyArea && filters.policyArea !== 'all') {
     params.set('policyArea', filters.policyArea);
   }
+  if (filters.term && filters.term !== 'all') params.set('term', filters.term);
+  if (filters.from?.trim()) params.set('from', filters.from.trim());
+  if (filters.to?.trim()) params.set('to', filters.to.trim());
   if (filters.relevantOnly) params.set('relevantOnly', 'true');
   if (filters.q?.trim()) params.set('q', filters.q.trim());
   if (filters.limit) params.set('limit', String(filters.limit));

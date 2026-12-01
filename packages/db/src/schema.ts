@@ -50,6 +50,27 @@ export const parties = pgTable(
   (t) => [uniqueIndex('parties_slug_idx').on(t.slug)],
 );
 
+// 2b. Mandatos y ventanas temporales de Gobierno (control de autoría BOE ↔ Programas)
+export const governmentTerms = pgTable(
+  'government_terms',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    legislature: text('legislature').notNull(), // XV | XVI ...
+    status: text('status').notNull().default('active'), // outgoing | active | historical | pending_investiture
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    governingPartySlugs: jsonb('governing_party_slugs').$type<string[]>().notNull(),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('government_terms_slug_idx').on(t.slug),
+    index('government_terms_dates_idx').on(t.startsAt, t.endsAt),
+  ],
+);
+
 // 3. Documentos programáticos archivados (PDFs originales + pactos)
 export const manifestoDocuments = pgTable(
   'manifesto_documents',

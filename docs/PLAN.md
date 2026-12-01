@@ -48,8 +48,13 @@ Objetivo: conectar el día a día legislativo con los compromisos archivados en 
 
 - [x] Worker `ingest-boe` (coste 0 €) contra la API oficial de Datos Abiertos de AEBOE hacia `legal_acts` (secciones I y III, extracción de rango normativo, clasificación temática determinista y filtro de disposiciones sustantivas).
 - [x] Tabla `commitment_legal_matches` y worker `match-boe` (coste 0 €, motor léxico TF-IDF por dominio + alineación de área) que envía candidatos a `ai_review_queue` (`commitment_match`).
-- [x] Endpoints `/api/boe` y `/api/matches`, actualización transaccional de `fulfillment_status` al aprobar cruces en `/api/admin/review-queue/:id/decision`, pestaña **BOE** en el frontend y soporte de `commitment_match` en *Curación IA*.
-- [ ] Enriquecer el cruce semántico BOE ↔ `manifesto_commitments` con embeddings `pgvector` (Ollama local a coste 0 €) y/o clasificación de detalle para textos largos del XML del BOE.
+- [x] Tabla `government_terms` y reglas de Gobierno activo / ventanas temporales (`governance.ts`): `match-boe` solo propone cruces ejecutivos para partidos en el Gobierno en ejercicio en la fecha del BOE (salvo bandera explícita) y la pestaña **BOE** permite filtrar por mandato y rango de fechas.
+- [x] Endpoints `/api/boe`, `/api/matches` y `/api/governments`, actualización transaccional de `fulfillment_status` al aprobar cruces en `/api/admin/review-queue/:id/decision`, pestaña **BOE** en el frontend y soporte de `commitment_match` en *Curación IA*.
+- [ ] **Verificador de citas del BOE sobre XML oficial + fallback agnóstico a LLM:**
+  - Descargar y archivar bajo demanda el XML oficial (`xmlUrl`) de las normas sustantivas/cruzadas con `SHA-256`, parseando `<preambulo>`, `<articulo>` y `<disposicion>`.
+  - **Paso 1 (determinista, coste 0 €):** localizar el párrafo/artículo literal más relevante del XML frente al compromiso y verificar citas literales palabra por palabra (`verified` / `partial` / `unverified` contra el XML oficial).
+  - **Paso 2 (fallback LLM agnóstico solo si no hay match determinista claro):** usar `packages/workers/src/ai/provider.ts` (`ollama`, `openai-compatible`, `gemini`) —o una primera pasada de referencia con Antigravity como *baseline*— para evaluar si la norma cumple/avanza/contradice/no aplica, extraer `boeQuote` + `boeArticle` y volver a pasarlo por el verificador determinista del XML.
+- [ ] Enriquecer el cruce semántico BOE ↔ `manifesto_commitments` con embeddings `pgvector` (Ollama local a coste 0 €).
 - [ ] Vistas públicas ampliadas en la web: comparador lado a lado entre partidos por área y panel de cumplimiento por partido.
 - [ ] Automatización gratuita del cron diario `ingest-boe` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.
 

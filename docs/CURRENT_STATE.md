@@ -9,11 +9,11 @@
 
 La **Fase 0** está cerrada (2.772/2.772 compromisos publicados) y el núcleo de **Fase 1 (BOE + cruces con compromisos)** ya está operativo de extremo a extremo a **coste 0 €**:
 
-- `npm test` (26 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (27 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
 - La línea base del Congreso refleja **los 350 de 350 escaños** provisionales del 29-N (13 partidos/coaliciones).
 - Hay **6 de 12 programas electorales archivados y extraídos** con hash `SHA-256` y conteo de páginas exacto (`unpdf`), cubriendo **317 de los 350 escaños**.
 - **2.772 compromisos electorales atómicos** puntuados con ranking heurístico (**534 alta**, **1.678 media**, **560 baja**), verificados literalmente contra sus PDFs (**2.758 — 99,49 %**) y **100 % publicados** (`2.772 published`).
-- **483 disposiciones reales del BOE** ingeridas de los últimos 14 días (`2026-11-18` a `2026-12-01`, **174 sustantivas**) con `ingest-boe`, y **23 candidatos de cruce BOE ↔ Compromisos** generados a coste 0 € con `match-boe` en `ai_review_queue`.
+- **483 disposiciones reales del BOE** ingeridas de los últimos 14 días (`2026-11-18` a `2026-12-01`, **174 sustantivas**) con `ingest-boe`, **reglas de Gobierno activo y ventanas temporales** activas (`government_terms` + `governance.ts`), y primeros **5 cruces BOE ↔ PSOE aprobados** (18 falsos positivos/oposición rechazados; cola a cero).
 - La web cuenta ya con **6 pestañas** (*Resumen 29-N*, *Programas*, *Compromisos*, *BOE*, *Fuentes oficiales* y *Curación IA* con soporte tanto para extracción como para cruces `commitment_match`).
 
 ---
@@ -59,17 +59,18 @@ La **Fase 0** está cerrada (2.772/2.772 compromisos publicados) y el núcleo de
 - **Partidos (escrutinio provisional 29-N):** 13 formaciones = **350 / 350 escaños**.
 - **Compromisos (`manifesto_commitments`):** **2.772 `published`** (`0 draft_ai`, `0 rejected`).
 - **Normas del BOE (`legal_acts`):** **483** disposiciones (`2026-11-18` a `2026-12-01`, **174 sustantivas**).
-- **Cruces BOE ↔ Compromisos (`commitment_legal_matches`):** **23 candidatos** pendientes de curación.
-- **Cola de revisión IA (`ai_review_queue`):** **23 pendientes** (todos `commitment_match`; `2.772 approved` de extracción).
+- **Mandatos de Gobierno (`government_terms`):** 1 (`xv-legislatura-saliente`, PSOE, vigente hasta la investidura de la XVI Legislatura).
+- **Cruces BOE ↔ Compromisos (`commitment_legal_matches`):** **5 aprobados** (PSOE, 3 compromisos en `in_progress`), **18 rechazados**, **0 pendientes**.
+- **Cola de revisión IA (`ai_review_queue`):** **0 pendientes** (`2.777 approved`, `18 rejected`).
 
 ---
 
 ## 5. Verificaciones ejecutadas
 
-- `npm test`: **26/26 OK** (`@rastropublico/workers`: 16, `@rastropublico/api`: 10).
+- `npm test`: **27/27 OK** (`@rastropublico/workers`: 17, `@rastropublico/api`: 10).
 - `npm run typecheck`: **OK** en los 4 workspaces.
 - `npm run build`: **OK** en los 4 workspaces.
-- Migraciones `0001`, `0002` y `0003`, `ingest-boe --days=14` (483 normas reales) y `match-boe --min-score=0.35 --max-per-act=3` (23 candidatos) verificados sobre PostgreSQL 18.
+- Migraciones `0001`–`0004`, `db:seed` (mandato `xv-legislatura-saliente`), `ingest-boe --days=14` y `match-boe` verificados sobre PostgreSQL 18.
 
 ---
 

@@ -2,12 +2,16 @@ import {
   aiReviewQueue,
   commitmentLegalMatches,
   db,
+  governmentTerms,
   ingestionRuns,
+  isPartyEligibleForBoeMatch,
   legalActs,
   manifestoCommitments,
   parties,
+  resolveGovernmentTermForDate,
+  type GovernmentTermRecord,
 } from '@rastropublico/db';
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, lte, type SQL } from 'drizzle-orm';
 
 const SPANISH_LEGAL_STOPWORDS = new Set([
   'para', 'como', 'sobre', 'entre', 'desde', 'hasta', 'contra', 'hacia', 'segun', 'tras',
@@ -114,7 +118,13 @@ export function findTopMatchesForAct(
   act: LegalActCandidate,
   commitments: Array<CommitmentCandidate & { tokens: Set<string>; normWeight: number }>,
   idf: Map<string, number>,
-  options: { minScore?: number; maxMatches?: number } = {},
+  options: {
+    minScore?: number;
+    maxMatches?: number;
+    governmentTerms?: GovernmentTermRecord[];
+    includeOpposition?: boolean;
+    includeParliamentaryOpposition?: boolean;
+  } = {},
 ): CandidateMatchResult[] {
   const minScore = options.minScore ?? 0.3;
   const maxMatches = options.maxMatches ?? 5;
@@ -134,6 +144,18 @@ export function findTopMatchesForAct(
 
   for (const c of commitments) {
     if (c.normWeight === 0) continue;
+
+    if (options.governmentTerms && options.governmentTerms.length > 0) {
+      const eligibility = isPartyEligibleForBoeMatch({
+        partySlug: c.partySlug,
+        actPublishedAt: act.publishedAt,
+        actRank: act.rank,
+        terms: options.governmentTerms,
+        includeOpposition: options.includeOpposition,
+        includeParliamentaryOpposition: options.includeParliamentaryOpposition,
+      });
+      if (!eligibility.eligible) continue;
+    }
 
     let dot = 0;
     const matchedTerms: string[] = [];
@@ -188,8 +210,13 @@ export function findTopMatchesForAct(
 export interface MatchBoeOptions {
   boeId?: string;
   days?: number;
+  from?: string;
+  to?: string;
+  termSlug?: string;
   minScore?: number;
   maxPerAct?: number;
+  includeOpposition?: boolean;
+  includeParliamentaryOpposition?: boolean;
 }
 
 export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> {
@@ -200,7 +227,7 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
     .insert(ingestionRuns)
     .values({
       jobName: 'match-boe',
-      sourceSlug: options.boeId ?? 'tfidf-legal-v1',
+      sourceSlug: options.boeId ?? options.termSlug ?? 'tfidf-legal-v1',
       status: 'running',
     })
     .returning({ id: ingestionRuns.id });
@@ -209,12 +236,49 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
   let matchesCreated = 0;
 
   try {
-    const actConditions = [eq(legalActs.isRelevant, true)];
+    const termsRows = await db
+      .select()
+      .from(governmentTerms)
+      .orderBy(desc(governmentTerms.startsAt));
+
+    const terms: GovernmentTermRecord[] = termsRows.map((t) => ({
+      slug: t.slug,
+      name: t.name,
+      legislature: t.legislature,
+      status: t.status,
+      startsAt: t.startsAt,
+      endsAt: t.endsAt,
+      governingPartySlugs: t.governingPartySlugs,
+    }));
+
+    const selectedTerm = options.termSlug
+      ? terms.find((t) => t.slug === options.termSlug) ?? null
+      : null;
+
+    if (options.termSlug && !selectedTerm) {
+      throw new Error(`Mandato de Gobierno "${options.termSlug}" no encontrado en government_terms`);
+    }
+
+    const actConditions: SQL[] = [eq(legalActs.isRelevant, true)];
     if (options.boeId) {
       actConditions.push(eq(legalActs.boeId, options.boeId));
-    } else if (options.days) {
-      const since = new Date(Date.now() - options.days * 86_400_000);
-      actConditions.push(gte(legalActs.publishedAt, since));
+    } else {
+      if (selectedTerm) {
+        actConditions.push(gte(legalActs.publishedAt, selectedTerm.startsAt));
+        if (selectedTerm.endsAt) {
+          actConditions.push(lte(legalActs.publishedAt, selectedTerm.endsAt));
+        }
+      }
+      if (options.from && /^\d{4}-\d{2}-\d{2}$/.test(options.from)) {
+        actConditions.push(gte(legalActs.publishedAt, new Date(`${options.from}T00:00:00Z`)));
+      }
+      if (options.to && /^\d{4}-\d{2}-\d{2}$/.test(options.to)) {
+        actConditions.push(lte(legalActs.publishedAt, new Date(`${options.to}T23:59:59Z`)));
+      }
+      if (!selectedTerm && !options.from && !options.to && options.days) {
+        const since = new Date(Date.now() - options.days * 86_400_000);
+        actConditions.push(gte(legalActs.publishedAt, since));
+      }
     }
 
     const [acts, commitmentRows, existingPairs] = await Promise.all([
@@ -268,14 +332,18 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
     const commitmentById = new Map(commitmentRows.map((c) => [c.id, c]));
 
     console.log(
-      `Cruzando ${acts.length} normas relevantes del BOE contra ${preparedCommitments.length} compromisos publicados (minScore=${minScore})...`,
+      `Cruzando ${acts.length} normas relevantes del BOE contra ${preparedCommitments.length} compromisos publicados (minScore=${minScore}, mandatos=${terms.length}, incluirOposicion=${Boolean(options.includeOpposition)})...`,
     );
 
     for (const act of acts) {
       actsProcessed += 1;
+      const activeTerm = resolveGovernmentTermForDate(act.publishedAt, terms);
       const candidates = findTopMatchesForAct(act, preparedCommitments, idf, {
         minScore,
         maxMatches: maxPerAct,
+        governmentTerms: terms,
+        includeOpposition: options.includeOpposition,
+        includeParliamentaryOpposition: options.includeParliamentaryOpposition,
       });
 
       for (const cand of candidates) {
@@ -311,6 +379,8 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
               boeDepartment: act.department,
               boeSourceUrl: act.sourceUrl,
               boePublishedAt: act.publishedAt.toISOString(),
+              governmentTermSlug: activeTerm?.slug ?? null,
+              governmentTermName: activeTerm?.name ?? null,
               code: c.code,
               partySlug: c.partySlug,
               partyShortName: c.partyShortName,

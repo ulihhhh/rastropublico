@@ -4,11 +4,13 @@ import {
   commitmentLegalMatches,
   db,
   defaultScoreForImportance,
+  governmentTerms,
   ingestionRuns,
   legalActs,
   manifestoCommitments,
   manifestoDocuments,
   parties,
+  resolveGovernmentTermForDate,
   scoreCommitmentRelevance,
   sources,
   type ImportanceLevel,
@@ -264,7 +266,7 @@ export function createApp() {
   });
 
   app.get('/api/overview', async (c) => {
-    const [partyRows, manifestoRows, sourceRows, recentRuns, pendingReviews] =
+    const [partyRows, manifestoRows, sourceRows, recentRuns, pendingReviews, termRows] =
       await Promise.all([
         db.select().from(parties).orderBy(desc(parties.seatsCongress29n)),
         db
@@ -302,6 +304,7 @@ export function createApp() {
           .where(eq(aiReviewQueue.status, 'pending'))
           .orderBy(desc(aiReviewQueue.createdAt))
           .limit(20),
+        db.select().from(governmentTerms).orderBy(desc(governmentTerms.startsAt)),
       ]);
 
     const [commitmentStats] = await db
@@ -354,9 +357,15 @@ export function createApp() {
       parties: partyRows,
       manifestos: manifestoRows,
       sources: sourceRows,
+      governmentTerms: termRows,
       recentRuns,
       pendingReviews,
     });
+  });
+
+  app.get('/api/governments', async (c) => {
+    const rows = await db.select().from(governmentTerms).orderBy(desc(governmentTerms.startsAt));
+    return c.json({ data: rows });
   });
 
   app.get('/api/parties', async (c) => {
@@ -493,12 +502,18 @@ export function createApp() {
     const section = c.req.query('section')?.trim();
     const rank = c.req.query('rank')?.trim();
     const policyArea = c.req.query('policyArea')?.trim();
+    const termSlug = c.req.query('term')?.trim();
     const relevantOnly = c.req.query('relevantOnly') === 'true';
     const q = c.req.query('q')?.trim();
     const from = c.req.query('from')?.trim();
     const to = c.req.query('to')?.trim();
     const limit = parseBoundedInt(c.req.query('limit'), 30, 1, 100);
     const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
+
+    const allTerms = await db
+      .select()
+      .from(governmentTerms)
+      .orderBy(desc(governmentTerms.startsAt));
 
     const conditions: SQL[] = [];
     if (section && section !== 'all') {
@@ -512,6 +527,15 @@ export function createApp() {
     }
     if (relevantOnly) {
       conditions.push(eq(legalActs.isRelevant, true));
+    }
+    if (termSlug && termSlug !== 'all') {
+      const matchedTerm = allTerms.find((t) => t.slug === termSlug);
+      if (matchedTerm) {
+        conditions.push(gte(legalActs.publishedAt, matchedTerm.startsAt));
+        if (matchedTerm.endsAt) {
+          conditions.push(lte(legalActs.publishedAt, matchedTerm.endsAt));
+        }
+      }
     }
     if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
       conditions.push(gte(legalActs.publishedAt, new Date(`${from}T00:00:00Z`)));
@@ -585,10 +609,21 @@ export function createApp() {
       matchesByActId.set(m.legalActId, list);
     }
 
-    const enriched = acts.map((act) => ({
-      ...act,
-      matches: matchesByActId.get(act.id) ?? [],
-    }));
+    const enriched = acts.map((act) => {
+      const term = resolveGovernmentTermForDate(act.publishedAt, allTerms);
+      return {
+        ...act,
+        governmentTerm: term
+          ? {
+              slug: term.slug,
+              name: term.name,
+              status: term.status,
+              governingPartySlugs: term.governingPartySlugs,
+            }
+          : null,
+        matches: matchesByActId.get(act.id) ?? [],
+      };
+    });
 
     return c.json({
       data: enriched,
