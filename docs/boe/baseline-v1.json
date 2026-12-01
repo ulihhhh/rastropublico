@@ -1,0 +1,400 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-01T14:05:00Z",
+  "provider": "antigravity",
+  "model": "antigravity-baseline-v1",
+  "description": "Línea base de 23 cruces reales BOE ↔ compromisos electorales (noviembre-diciembre 2026) verificados contra XML oficial de AEBOE. Sirve tanto para poblar las citas literales verificadas en Rastro Público como de dataset de evaluación en español para modelos locales (~/Projects/llm).",
+  "items": [
+    {
+      "matchId": 1,
+      "boeId": "BOE-A-2026-25031",
+      "commitmentCode": "PSOE-29N-0375",
+      "partySlug": "psoe",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Falso positivo competencial: la Ley Foral 16/2026 es una norma autonómica del Parlamento de Navarra y no crea el Defensor de las Generaciones Futuras estatal vinculado al Consejo de la Juventud de España.",
+      "confidence": 0.96,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "wrong_jurisdiction",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 2,
+      "boeId": "BOE-A-2026-25027",
+      "commitmentCode": "PSOE-29N-0252",
+      "partySlug": "psoe",
+      "isValidMatch": true,
+      "relationType": "partial",
+      "boeArticle": "Artículo 1. Objeto.",
+      "boeQuote": "a) Regular la exención de la autorización de las personas físicas o jurídicas que realicen el tratamiento de residuos biodegradables mediante compostaje doméstico y compostaje comunitario, así como de las instalaciones en las que se lleve a cabo este tratamiento, de conformidad con el artículo 34.2 y el apartado 2.g) de la disposición final cuarta de la Ley 7/2022, de 8 de abril, de residuos y suelos contaminados para una economía circular.",
+      "rationale": "La Orden TED/1275/2026 impulsa y simplifica el compostaje doméstico y comunitario de residuos biodegradables (incluidos entornos rurales), avanzando parcialmente el compromiso aunque sin abordar la parte de biogás.",
+      "confidence": 0.89,
+      "benchmark": {
+        "humanReviewStatus": "approved",
+        "rejectionCategory": null,
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 3,
+      "boeId": "BOE-A-2026-24919",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "isValidMatch": true,
+      "relationType": "advances",
+      "boeArticle": "Artículo 4. Principios rectores de los planes de estudios.",
+      "boeQuote": "d) La protección y promoción de la salud mental, la salud física y el bienestar psicosocial de la comunidad educativa como elementos esenciales de las enseñanzas artísticas.",
+      "rationale": "El Real Decreto 1050/2026 ordena las enseñanzas artísticas superiores e incorpora expresamente el bienestar psicosocial y los requisitos de recursos materiales en los planes de estudio, avanzando el compromiso (sin incluir nuevas becas).",
+      "confidence": 0.88,
+      "benchmark": {
+        "humanReviewStatus": "approved",
+        "rejectionCategory": null,
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 4,
+      "boeId": "BOE-A-2026-24916",
+      "commitmentCode": "PSOE-29N-0182",
+      "partySlug": "psoe",
+      "isValidMatch": true,
+      "relationType": "advances",
+      "boeArticle": "Artículo 42. Condiciones de los centros de excelencia.",
+      "boeQuote": "2. Los centros de excelencia deberán acreditar, durante todo el periodo de vigencia de la calificación, su capacidad para desarrollar actuaciones de transformación digital y metodológica, formación del profesorado y personal formador, innovación, investigación aplicada, detección de necesidades de cualificación, actualización de ofertas formativas, incorporación de tecnología disruptiva, acreditación de competencias profesionales, emprendimiento, orientación profesional, internacionalización, experimentación y evaluación de actuaciones de mejora del Sistema de Formación Profesional.",
+      "rationale": "El Real Decreto 1047/2026 regula directamente la Red Estatal de Centros de Excelencia de FP y modifica los Centros de Referencia Nacional, atribuyéndoles funciones de acreditación de competencias y orientación profesional.",
+      "confidence": 0.97,
+      "benchmark": {
+        "humanReviewStatus": "approved",
+        "rejectionCategory": null,
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 5,
+      "boeId": "BOE-A-2026-24979",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "No atribuible al compromiso: el PP no formaba parte del Gobierno saliente en la fecha del BOE y además el acto es un acuerdo organizativo del CGPJ (órgano judicial independiente) para dos plazas concretas de Sevilla.",
+      "confidence": 0.95,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 6,
+      "boeId": "BOE-A-2026-24978",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Doble descarte: el acuerdo del CGPJ versa sobre Violencia contra la Infancia y la Adolescencia (no Violencia sobre la Mujer) y el PP no estaba en el Gobierno.",
+      "confidence": 0.98,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "lexical_false_positive",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 7,
+      "boeId": "BOE-A-2026-24928",
+      "commitmentCode": "JUNTS-29N-0611",
+      "partySlug": "junts",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Junts no formaba parte del Gobierno en esa fecha y el RD 1066/2026 regula específicamente gases fluorados y formación de manipuladores, no la senda PROENCAT 2030/2050 de Cataluña.",
+      "confidence": 0.94,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 8,
+      "boeId": "BOE-A-2026-24926",
+      "commitmentCode": "CC-29N-0060",
+      "partySlug": "cc",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Coalición Canaria no formaba parte del Gobierno y el RD 1064/2026 fija requisitos técnicos de conexión a la red, no un programa estatal extraordinario de inversión presupuestaria en redes.",
+      "confidence": 0.93,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 9,
+      "boeId": "BOE-A-2026-24809",
+      "commitmentCode": "PP-29N-0313",
+      "partySlug": "pp",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Aunque el RD 1072/2026 integra efectivamente a la Agencia Estatal de Salud Pública en el Plan Estatal ante amenazas sanitarias, no es atribuible al PP al no formar parte del Gobierno en la fecha de publicación.",
+      "confidence": 0.95,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 10,
+      "boeId": "BOE-A-2026-24685",
+      "commitmentCode": "PP-29N-0025",
+      "partySlug": "pp",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Falso positivo léxico y de gobernanza: es un convenio administrativo para ejecutar ayudas del Plan Estatal de Vivienda en Melilla, no una nueva ley de reforma urbanística y de suelo para Ceuta y Melilla (y el PP no gobernaba).",
+      "confidence": 0.97,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "scope_mismatch",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 11,
+      "boeId": "BOE-A-2026-24573",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Falso positivo léxico: la Orden EFD/1262/2026 solo aprueba el reglamento interno del órgano consultivo (Consejo Superior de Enseñanzas Artísticas); la mención a «recursos humanos y materiales» se refiere únicamente a la secretaría del propio Consejo, no a los centros ni becas.",
+      "confidence": 0.94,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "lexical_false_positive",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 12,
+      "boeId": "BOE-A-2026-24317",
+      "commitmentCode": "PSOE-29N-0307",
+      "partySlug": "psoe",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Falso positivo competencial y material: es una ley autonómica de Castilla-La Mancha que modifica su propia ley ambiental regional; no crea ninguna Agencia estatal de Evaluación Ambiental.",
+      "confidence": 0.98,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "wrong_jurisdiction",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 13,
+      "boeId": "BOE-A-2026-24298",
+      "commitmentCode": "PSOE-29N-0463",
+      "partySlug": "psoe",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Alcance insuficiente respecto al compromiso: se trata de un acuerdo puntual de contribución financiera a ONU Mujeres para un proyecto concreto de la Plataforma de Sevilla, no del despliegue general de la Estrategia de Cooperación Feminista ni de la candidatura a la Secretaría General de la ONU.",
+      "confidence": 0.85,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "scope_mismatch",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 14,
+      "boeId": "BOE-A-2026-24296",
+      "commitmentCode": "PSOE-29N-0207",
+      "partySlug": "psoe",
+      "isValidMatch": true,
+      "relationType": "enacts",
+      "boeArticle": "Preámbulo",
+      "boeQuote": "De conformidad con lo dispuesto en el artículo 86.2 de la Constitución, la Diputación Permanente del Congreso de los Diputados, en su sesión del día de hoy, acordó convalidar el Real Decreto-ley 35/2026, de 10 de noviembre, de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, publicado en el «Boletín Oficial del Estado» número 281, de 11 de noviembre de 2026.",
+      "rationale": "Convalidación parlamentaria del Real Decreto-ley 35/2026 de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, que coincide literalmente con el núcleo del compromiso.",
+      "confidence": 0.98,
+      "benchmark": {
+        "humanReviewStatus": "approved",
+        "rejectionCategory": null,
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 15,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0855",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no formaba parte del Gobierno y el RD 1002/2026 concede 6 subvenciones nominativas puntuales (prórroga presupuestaria), no incrementa la AOD al 0,7 % de la RNB.",
+      "confidence": 0.96,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 16,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0861",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no gobernaba y el RD 1002/2026 no aprueba un nuevo Contrato de Gestión de la AECID, sino seis subvenciones directas singulares.",
+      "confidence": 0.96,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "scope_mismatch",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 17,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0019",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no gobernaba y el RD 1002/2026 únicamente concede subvenciones directas ordinarias por importe de 3 M€, sin relación con el objetivo estructural del 0,7 %.",
+      "confidence": 0.97,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 18,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0256",
+      "partySlug": "psoe",
+      "isValidMatch": true,
+      "relationType": "advances",
+      "boeArticle": "Primero. Adopción del Programa de Trabajo 2026-2030 del Plan Nacional de Adaptación al Cambio Climático.",
+      "boeQuote": "Este Programa de Trabajo define y organiza por ámbitos de trabajo el conjunto de medidas a desarrollar, identificando beneficios esperados, indicadores de cumplimiento o departamentos responsables del desarrollo de la medida y definiendo las unidades administrativas responsables y colaboradoras para su desarrollo.",
+      "rationale": "La Orden TED/1240/2026 adopta el Segundo Programa de Trabajo 2026-2030 del PNACC con medidas e indicadores de cumplimiento y seguimiento, avanzando la ejecución del Plan Nacional de Adaptación (queda pendiente la Ley de Adaptación).",
+      "confidence": 0.95,
+      "benchmark": {
+        "humanReviewStatus": "approved",
+        "rejectionCategory": null,
+        "expectedSubstantiveMatchWithoutGovernanceFilter": true
+      }
+    },
+    {
+      "matchId": 19,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0258",
+      "partySlug": "psoe",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Falso positivo por generalidad: la Orden TED/1240/2026 adopta el Programa de Trabajo general del PNACC (publicado en PDF externo) pero su texto oficial en el BOE no regula ni menciona la red de refugios climáticos.",
+      "confidence": 0.91,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "scope_mismatch",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 20,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "FRENTEAMPLIO-29N-0506",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no formaba parte del Gobierno y el texto publicado de la Orden TED/1240/2026 no detalla medidas específicas de recursos hídricos ni evaluación de inundaciones.",
+      "confidence": 0.94,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 21,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0004",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no formaba parte del Gobierno en la fecha del BOE y además el RD 1013/2026 fija la cuantía anual del SMI 2027 (60 % del salario medio), sin blindarlo por ley permanente.",
+      "confidence": 0.92,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 22,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0362",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Frente Amplio no formaba parte del Gobierno y el RD 1013/2026 es una actualización anual reglamentaria, no una reforma legal que establezca un suelo permanente del 60 % por ley.",
+      "confidence": 0.92,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "party_not_in_government",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    },
+    {
+      "matchId": 23,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0662",
+      "partySlug": "frente-amplio",
+      "isValidMatch": false,
+      "relationType": "related",
+      "boeArticle": null,
+      "boeQuote": null,
+      "rationale": "Doble descarte: Frente Amplio no gobernaba y el RD 1013/2026 regula el SMI laboral, no la indexación de contratos públicos con autónomos ni el régimen TRADE.",
+      "confidence": 0.98,
+      "benchmark": {
+        "humanReviewStatus": "rejected",
+        "rejectionCategory": "lexical_false_positive",
+        "expectedSubstantiveMatchWithoutGovernanceFilter": false
+      }
+    }
+  ]
+}

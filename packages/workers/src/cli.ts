@@ -8,6 +8,7 @@ import { runImportCommitments } from './jobs/import-commitments.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
 import { runMatchBoe } from './jobs/match-boe.js';
 import { runScoreCommitments } from './jobs/score-commitments.js';
+import { runImportBoeAnalysis, runVerifyBoeQuotes } from './jobs/verify-boe-quotes.js';
 import { runVerifyQuotes } from './jobs/verify-quotes.js';
 
 config({ path: path.resolve(import.meta.dirname, '../../../.env') });
@@ -111,6 +112,79 @@ async function main() {
       });
       break;
     }
+    case 'verify-boe-quotes': {
+      const boeId = args.find((a) => a.startsWith('--boe-id='))?.slice('--boe-id='.length).trim();
+      const statusesRaw = args
+        .find((a) => a.startsWith('--status='))
+        ?.slice('--status='.length)
+        .trim();
+      const provider = args
+        .find((a) => a.startsWith('--provider='))
+        ?.slice('--provider='.length)
+        .trim() as AIProviderKind | undefined;
+      const model = args.find((a) => a.startsWith('--model='))?.slice('--model='.length).trim();
+      const baseUrl = args
+        .find((a) => a.startsWith('--base-url='))
+        ?.slice('--base-url='.length)
+        .trim();
+      const temperatureRaw = args
+        .find((a) => a.startsWith('--temperature='))
+        ?.slice('--temperature='.length)
+        .trim();
+      const presencePenaltyRaw = args
+        .find((a) => a.startsWith('--presence-penalty='))
+        ?.slice('--presence-penalty='.length)
+        .trim();
+      const exportAmbiguousPath = args
+        .find((a) => a.startsWith('--export-ambiguous='))
+        ?.slice('--export-ambiguous='.length)
+        .trim();
+      const exportAllPath = args
+        .find((a) => a.startsWith('--export-all='))
+        ?.slice('--export-all='.length)
+        .trim();
+      const think = args.includes('--think')
+        ? true
+        : args.includes('--no-think')
+          ? false
+          : undefined;
+
+      await runVerifyBoeQuotes({
+        boeId,
+        statuses: statusesRaw
+          ? statusesRaw
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined,
+        allStatuses: args.includes('--all'),
+        force: args.includes('--force'),
+        refreshXml: args.includes('--refresh-xml'),
+        useLlm: args.includes('--use-llm'),
+        provider,
+        model,
+        baseUrl,
+        think,
+        temperature: temperatureRaw ? Number(temperatureRaw) : undefined,
+        presencePenalty: presencePenaltyRaw ? Number(presencePenaltyRaw) : undefined,
+        exportAmbiguousPath,
+        exportAllPath,
+      });
+      break;
+    }
+    case 'import-boe-analysis': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error(
+          'Uso: npm run worker -- import-boe-analysis --file=<ruta.json> [--apply-rationale]',
+        );
+      }
+      await runImportBoeAnalysis({
+        filePath: fileArg,
+        applyRationale: args.includes('--apply-rationale'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0 y Fase 1):');
@@ -136,7 +210,13 @@ async function main() {
         '  match-boe            Cruza normas relevantes del BOE con compromisos publicados ([--days=14] [--min-score=0.30])',
       );
       console.log(
-        '                       Opciones: --party=<slug> --from-page=<n> --limit-pages=<n> --model=<modelo> --provider=<ollama|openai-compatible|gemini> --skip-embeddings --dry-run',
+        '  verify-boe-quotes    Verifica citas literales en el XML oficial del BOE (Nivel 1 determinista + Nivel 2 --use-llm agnóstico)',
+      );
+      console.log(
+        '  import-boe-analysis  Importa análisis BOE (baseline Antigravity o LLM) verificando siempre cada cita contra el XML (--file=...)',
+      );
+      console.log(
+        '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',
       );
       process.exitCode = job ? 1 : 0;
   }

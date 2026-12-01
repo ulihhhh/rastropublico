@@ -7,6 +7,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Verificador de citas del BOE sobre XML oficial + fallback agnóstico a LLM + baseline Antigravity:**
+  - Esquema y migración `packages/db/migrations/0005_boe_xml_and_quote_verification.sql`: añadidas `xml_sha256` y `xml_fetched_at` a `legal_acts`, y `boe_article`, `boe_quote`, `boe_quote_status`, `boe_quote_meta`, `analysis_provider`, `analysis_model` a `commitment_legal_matches`.
+  - Capa IA mejorada (`packages/workers/src/ai/provider.ts`, `types.ts`, `.env.example`): soporte configurable de `AI_THINK`, `AI_TEMPERATURE` y `AI_PRESENCE_PENALTY` tanto en Ollama como en proveedores `openai-compatible` (listo para LM Studio `:1234/v1`, `spy.py` `:11435` y Gemini).
+  - Workers `verify-boe-quotes` e `import-boe-analysis` (`packages/workers/src/jobs/verify-boe-quotes.ts`): descarga/caché de XML oficial en `data/cache/boe/` con `SHA-256`, parser de secciones AEBOE (excluyendo `<analisis>`/`<referencias>`), Nivel 1 determinista a coste 0 €, Nivel 2 LLM agnóstico con verificación literal obligatoria contra el XML y exportación/importación de casos ambiguos.
+  - Dataset baseline `docs/boe/baseline-v1.json` (23 cruces reales evaluados con Antigravity: **5/5 citas aprobadas del PSOE verificadas literalmente `sim=1`** en el XML oficial y 18 descartes tipificados por categoría, listo como benchmark en español para `~/Projects/llm`).
+  - API (`/api/overview`, `/api/boe`, `/api/matches`, `/api/admin/review-queue`) y Web (*BOE* y *Curación IA*): insignia `✓ Cita en BOE`, cita literal del articulado, enlace al XML oficial y proveedor/modelo de análisis.
+  - 6 nuevos tests unitarios en `packages/workers/src/jobs/boe-xml.test.ts` (total: 33 tests pasando).
 - **Reglas de Gobierno activo y ventanas temporales (`government_terms`):**
   - Nueva tabla `government_terms` (migración `packages/db/migrations/0004_government_terms.sql`), semilla del tramo `xv-legislatura-saliente` y módulo compartido `packages/db/src/governance.ts` (`resolveGovernmentTermForDate`, `isPartyEligibleForBoeMatch`).
   - `match-boe` filtra automáticamente por los partidos en el Gobierno activo en la fecha de publicación del BOE (añadidas opciones `--term`, `--from`, `--to`, `--include-opposition`, `--include-parliamentary-opposition`).

@@ -327,6 +327,7 @@ export function createApp() {
       .select({
         total: sql<number>`count(*)::int`,
         approved: sql<number>`count(*) FILTER (WHERE ${commitmentLegalMatches.reviewStatus} = 'approved')::int`,
+        quoteVerified: sql<number>`count(*) FILTER (WHERE ${commitmentLegalMatches.boeQuoteStatus} = 'verified')::int`,
       })
       .from(commitmentLegalMatches);
 
@@ -350,6 +351,7 @@ export function createApp() {
         legalActsRelevantCount: boeStats?.relevant ?? 0,
         legalMatchesTotalCount: matchStats?.total ?? 0,
         legalMatchesApprovedCount: matchStats?.approved ?? 0,
+        legalMatchesQuoteVerifiedCount: matchStats?.quoteVerified ?? 0,
         sourcesCount: sourceRows.length,
         pendingReviewsCount: pendingReviewsTotal ?? pendingReviews.length,
         adminAuthRequired: Boolean(process.env.ADMIN_API_TOKEN?.trim()),
@@ -585,6 +587,12 @@ export function createApp() {
               relationType: commitmentLegalMatches.relationType,
               score: commitmentLegalMatches.score,
               rationale: commitmentLegalMatches.rationale,
+              boeArticle: commitmentLegalMatches.boeArticle,
+              boeQuote: commitmentLegalMatches.boeQuote,
+              boeQuoteStatus: commitmentLegalMatches.boeQuoteStatus,
+              boeQuoteMeta: commitmentLegalMatches.boeQuoteMeta,
+              analysisProvider: commitmentLegalMatches.analysisProvider,
+              analysisModel: commitmentLegalMatches.analysisModel,
               reviewStatus: commitmentLegalMatches.reviewStatus,
               code: manifestoCommitments.code,
               summary: manifestoCommitments.summary,
@@ -657,6 +665,12 @@ export function createApp() {
           relationType: commitmentLegalMatches.relationType,
           score: commitmentLegalMatches.score,
           rationale: commitmentLegalMatches.rationale,
+          boeArticle: commitmentLegalMatches.boeArticle,
+          boeQuote: commitmentLegalMatches.boeQuote,
+          boeQuoteStatus: commitmentLegalMatches.boeQuoteStatus,
+          boeQuoteMeta: commitmentLegalMatches.boeQuoteMeta,
+          analysisProvider: commitmentLegalMatches.analysisProvider,
+          analysisModel: commitmentLegalMatches.analysisModel,
           matchSource: commitmentLegalMatches.matchSource,
           reviewStatus: commitmentLegalMatches.reviewStatus,
           createdAt: commitmentLegalMatches.createdAt,
@@ -792,6 +806,12 @@ export function createApp() {
           relevanceMeta: manifestoCommitments.relevanceMeta,
           quoteVerificationStatus: manifestoCommitments.quoteVerificationStatus,
           quoteVerificationMeta: manifestoCommitments.quoteVerificationMeta,
+          boeArticle: commitmentLegalMatches.boeArticle,
+          boeQuote: commitmentLegalMatches.boeQuote,
+          boeQuoteStatus: commitmentLegalMatches.boeQuoteStatus,
+          boeQuoteMeta: commitmentLegalMatches.boeQuoteMeta,
+          analysisProvider: commitmentLegalMatches.analysisProvider,
+          analysisModel: commitmentLegalMatches.analysisModel,
         })
         .from(aiReviewQueue)
         .leftJoin(

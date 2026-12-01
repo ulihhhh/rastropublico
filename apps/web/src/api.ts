@@ -11,6 +11,21 @@ export interface RelevanceMeta {
   source: 'heuristic' | 'ai' | 'manual';
 }
 
+export type BoeQuoteVerificationStatus =
+  | 'pending'
+  | 'verified'
+  | 'partial'
+  | 'unverified'
+  | 'not_applicable';
+
+export interface BoeQuoteVerificationMeta {
+  matchedSection: string | null;
+  similarity: number;
+  checkedAt: string;
+  xmlSha256: string | null;
+  note?: string;
+}
+
 export interface QuoteVerificationMeta {
   matchedPage: number | null;
   similarity: number;
@@ -99,6 +114,12 @@ export interface ReviewQueueItem {
   relevanceMeta: RelevanceMeta | null;
   quoteVerificationStatus: QuoteVerificationStatus | null;
   quoteVerificationMeta: QuoteVerificationMeta | null;
+  boeArticle: string | null;
+  boeQuote: string | null;
+  boeQuoteStatus: BoeQuoteVerificationStatus | null;
+  boeQuoteMeta: BoeQuoteVerificationMeta | null;
+  analysisProvider: string | null;
+  analysisModel: string | null;
 }
 
 export interface CommitmentRow {
@@ -154,6 +175,12 @@ export interface BoeActMatchRow {
   relationType: string;
   score: string;
   rationale: string;
+  boeArticle: string | null;
+  boeQuote: string | null;
+  boeQuoteStatus: BoeQuoteVerificationStatus;
+  boeQuoteMeta: BoeQuoteVerificationMeta | null;
+  analysisProvider: string | null;
+  analysisModel: string | null;
   reviewStatus: string;
   code: string;
   summary: string;
@@ -176,6 +203,8 @@ export interface BoeActRow {
   sourceUrl: string;
   pdfUrl: string | null;
   xmlUrl: string | null;
+  xmlSha256: string | null;
+  xmlFetchedAt: string | null;
   isRelevant: boolean;
   summary: string | null;
   reviewStatus: string;
@@ -205,6 +234,7 @@ export interface OverviewResponse {
     legalActsRelevantCount: number;
     legalMatchesTotalCount: number;
     legalMatchesApprovedCount: number;
+    legalMatchesQuoteVerifiedCount: number;
     sourcesCount: number;
     pendingReviewsCount: number;
     adminAuthRequired: boolean;

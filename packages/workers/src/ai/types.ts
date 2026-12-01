@@ -8,6 +8,9 @@ export interface AIConfig {
   model: string;
   embeddingModel: string;
   apiKey?: string;
+  think?: boolean;
+  temperature?: number;
+  presencePenalty?: number;
 }
 
 export interface AIProvider {

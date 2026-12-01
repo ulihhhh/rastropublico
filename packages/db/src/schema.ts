@@ -188,6 +188,8 @@ export const legalActs = pgTable(
     sourceUrl: text('source_url').notNull(),
     pdfUrl: text('pdf_url'),
     xmlUrl: text('xml_url'),
+    xmlSha256: text('xml_sha256'),
+    xmlFetchedAt: timestamp('xml_fetched_at', { withTimezone: true }),
     isRelevant: boolean('is_relevant').notNull().default(true),
     summary: text('summary'),
     reviewStatus: text('review_status').notNull().default('raw'), // raw | draft_ai | published
@@ -216,6 +218,20 @@ export const commitmentLegalMatches = pgTable(
     relationType: text('relation_type').notNull().default('related'), // enacts | advances | partial | contradicts | related
     score: numeric('score', { precision: 4, scale: 3 }).notNull(),
     rationale: text('rationale').notNull(),
+    boeArticle: text('boe_article'),
+    boeQuote: text('boe_quote'),
+    boeQuoteStatus: text('boe_quote_status').notNull().default('pending'), // pending | verified | partial | unverified
+    boeQuoteMeta: jsonb('boe_quote_meta')
+      .$type<{
+        matchedSection: string | null;
+        similarity: number;
+        checkedAt: string;
+        xmlSha256: string | null;
+        note?: string;
+      } | null>()
+      .default(null),
+    analysisProvider: text('analysis_provider'),
+    analysisModel: text('analysis_model'),
     matchSource: text('match_source').notNull().default('lexical'), // lexical | pgvector | ai | manual
     reviewStatus: text('review_status').notNull().default('pending'), // pending | approved | rejected
     reviewerNotes: text('reviewer_notes'),

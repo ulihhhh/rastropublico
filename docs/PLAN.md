@@ -9,7 +9,7 @@ Principios no negociables del diseño:
 1. **Trazabilidad primaria obligatoria:** todo dato publicado (norma, votación, contrato, subvención, indicador o compromiso) debe enlazar a una fuente oficial primaria o a un órgano fiscalizador registrado en `sources`.
 2. **Archivo inmutable de documentos:** los programas electorales, pactos de investidura y acuerdos de coalición se conservan en su formato original con huella criptográfica `SHA-256` (`docs/programas/<fecha>/manifest.json`).
 3. **Curación asistida por IA (*human-in-the-loop*):** la IA extrae, clasifica y sugiere vínculos con citas literales y nivel de confianza, pero **ninguna propuesta pasa a estado `published` sin revisión humana** a través de `ai_review_queue`.
-4. **Independencia de proveedor de IA:** la capa de extracción y embeddings (`packages/workers/src/ai/`) soporta Ollama en local, endpoints OpenAI-compatible y Gemini mediante variables de entorno, sin *lock-in*.
+4. **Independencia de proveedor de IA y coste 0 € por defecto:** la capa de extracción y análisis (`packages/workers/src/ai/`) soporta Ollama en local, endpoints OpenAI-compatible (incluido LM Studio headless `:1234/v1` o el proxy `spy.py` `:11435` de `~/Projects/llm`) y Gemini mediante variables de entorno, sin *lock-in*. Toda operación de pago o límite de tier gratuito se avisa antes de activarse.
 
 ---
 
@@ -50,10 +50,11 @@ Objetivo: conectar el día a día legislativo con los compromisos archivados en 
 - [x] Tabla `commitment_legal_matches` y worker `match-boe` (coste 0 €, motor léxico TF-IDF por dominio + alineación de área) que envía candidatos a `ai_review_queue` (`commitment_match`).
 - [x] Tabla `government_terms` y reglas de Gobierno activo / ventanas temporales (`governance.ts`): `match-boe` solo propone cruces ejecutivos para partidos en el Gobierno en ejercicio en la fecha del BOE (salvo bandera explícita) y la pestaña **BOE** permite filtrar por mandato y rango de fechas.
 - [x] Endpoints `/api/boe`, `/api/matches` y `/api/governments`, actualización transaccional de `fulfillment_status` al aprobar cruces en `/api/admin/review-queue/:id/decision`, pestaña **BOE** en el frontend y soporte de `commitment_match` en *Curación IA*.
-- [ ] **Verificador de citas del BOE sobre XML oficial + fallback agnóstico a LLM:**
-  - Descargar y archivar bajo demanda el XML oficial (`xmlUrl`) de las normas sustantivas/cruzadas con `SHA-256`, parseando `<preambulo>`, `<articulo>` y `<disposicion>`.
-  - **Paso 1 (determinista, coste 0 €):** localizar el párrafo/artículo literal más relevante del XML frente al compromiso y verificar citas literales palabra por palabra (`verified` / `partial` / `unverified` contra el XML oficial).
-  - **Paso 2 (fallback LLM agnóstico solo si no hay match determinista claro):** usar `packages/workers/src/ai/provider.ts` (`ollama`, `openai-compatible`, `gemini`) —o una primera pasada de referencia con Antigravity como *baseline*— para evaluar si la norma cumple/avanza/contradice/no aplica, extraer `boeQuote` + `boeArticle` y volver a pasarlo por el verificador determinista del XML.
+- [x] **Verificador de citas del BOE sobre XML oficial + fallback agnóstico a LLM:**
+  - Descarga y caché bajo demanda del XML oficial (`xmlUrl`) en `data/cache/boe/` con `SHA-256` guardado en `legal_acts` (`xml_sha256`, `xml_fetched_at`) y parser estructural de `<texto>` (`parseBoeXmlSections`, excluyendo `<analisis>`/`<referencias>`).
+  - **Nivel 1 (determinista, coste 0 €):** localización del artículo/párrafo literal más relevante del XML frente al compromiso y verificación palabra por palabra (`verified` / `partial` / `unverified` / `not_applicable`) en `verify-boe-quotes`.
+  - **Nivel 2 (fallback LLM agnóstico solo si no hay match determinista claro):** `packages/workers/src/ai/provider.ts` con `think`, `temperature` y `presencePenalty` configurables (compatible con Ollama, LM Studio `:1234/v1`, `spy.py` `:11435` y Gemini) y verificación literal obligatoria post-LLM contra el XML oficial.
+  - **Baseline de referencia con Antigravity (`docs/boe/baseline-v1.json`):** 23 cruces reales analizados e importados con `import-boe-analysis` (**5/5 citas aprobadas verificadas literalmente `sim=1`** contra el XML oficial y **18 descartes tipificados**), listo como benchmark en español para evaluar modelos locales de `~/Projects/llm` (`qwen3.5:9b`, `gemma4:12b`, `granite4.2:8b`, `ministral-3:14b`).
 - [ ] Enriquecer el cruce semántico BOE ↔ `manifesto_commitments` con embeddings `pgvector` (Ollama local a coste 0 €).
 - [ ] Vistas públicas ampliadas en la web: comparador lado a lado entre partidos por área y panel de cumplimiento por partido.
 - [ ] Automatización gratuita del cron diario `ingest-boe` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.

@@ -8,6 +8,8 @@ import {
   submitBulkReviewDecision,
   submitReviewDecision,
   type BoeActRow,
+  type BoeQuoteVerificationMeta,
+  type BoeQuoteVerificationStatus,
   type CommitmentRow,
   type ImportanceLevel,
   type OverviewResponse,
@@ -172,6 +174,49 @@ function QuoteBadge({
   );
 }
 
+function BoeQuoteBadge({
+  status,
+  meta,
+}: {
+  status: BoeQuoteVerificationStatus | null | undefined;
+  meta?: BoeQuoteVerificationMeta | null;
+}) {
+  if (!status || status === 'pending') return null;
+  if (status === 'verified') {
+    return (
+      <span
+        className="badge ok"
+        title={meta?.note ?? 'Cita verificada literalmente en el XML oficial del BOE'}
+      >
+        ✓ Cita en BOE
+      </span>
+    );
+  }
+  if (status === 'partial') {
+    const pct = meta ? ` (${Math.round(meta.similarity * 100)} %)` : '';
+    return (
+      <span className="badge warn" title={meta?.note ?? 'Coincidencia parcial en el XML del BOE'}>
+        Cita BOE parcial{pct}
+      </span>
+    );
+  }
+  if (status === 'not_applicable') {
+    return (
+      <span
+        className="badge muted"
+        title={meta?.note ?? 'Análisis determinó que no hay relación sustantiva aplicable'}
+      >
+        Sin relación BOE
+      </span>
+    );
+  }
+  return (
+    <span className="badge err" title={meta?.note ?? 'Cita no localizada en el XML del BOE'}>
+      Cita BOE no verificada
+    </span>
+  );
+}
+
 interface ReviewCardProps {
   item: ReviewQueueItem;
   busy: boolean;
@@ -231,6 +276,15 @@ function ReviewCard({
   const boeRank = readStringField(payload, 'boeRank');
   const boeSourceUrl = readStringField(payload, 'boeSourceUrl');
   const matchRationale = readStringField(payload, 'rationale');
+  const boeArticle = item.boeArticle ?? (readStringField(payload, 'boeArticle') || null);
+  const boeQuote = item.boeQuote ?? (readStringField(payload, 'boeQuote') || null);
+  const boeQuoteStatus =
+    item.boeQuoteStatus ??
+    ((readStringField(payload, 'boeQuoteStatus') as BoeQuoteVerificationStatus) || null);
+  const boeAnalysisProvider =
+    item.analysisProvider ?? (readStringField(payload, 'analysisProvider') || null);
+  const boeAnalysisModel =
+    item.analysisModel ?? (readStringField(payload, 'analysisModel') || null);
 
   const [policyArea, setPolicyArea] = useState(initialPolicyArea);
   const [actionType, setActionType] = useState(initialActionType);
@@ -330,6 +384,21 @@ function ReviewCard({
           {matchRationale && (
             <div className="muted" style={{ marginTop: '0.25rem', fontSize: '0.82rem' }}>
               {matchRationale}
+            </div>
+          )}
+          {(boeQuote || (boeQuoteStatus && boeQuoteStatus !== 'pending')) && (
+            <div className="boe-quote" style={{ marginTop: '0.45rem' }}>
+              <div className="boe-quote-meta">
+                <BoeQuoteBadge status={boeQuoteStatus} meta={item.boeQuoteMeta} />
+                {boeArticle && <strong>{boeArticle}</strong>}
+                {boeAnalysisProvider && (
+                  <span>
+                    {boeAnalysisProvider}
+                    {boeAnalysisModel ? `/${boeAnalysisModel}` : ''}
+                  </span>
+                )}
+              </div>
+              {boeQuote && <div>«{boeQuote}»</div>}
             </div>
           )}
         </div>
@@ -978,6 +1047,9 @@ export function App() {
                 <span className="kpi-sub">
                   {data.stats.legalActsRelevantCount} sustantivas ·{' '}
                   {data.stats.legalMatchesApprovedCount} cruces aprobados
+                  {data.stats.legalMatchesQuoteVerifiedCount > 0
+                    ? ` · ${data.stats.legalMatchesQuoteVerifiedCount} citas BOE`
+                    : ''}
                 </span>
               </article>
               <article className="kpi">
@@ -1532,30 +1604,64 @@ export function App() {
                                 PDF ↗
                               </a>
                             )}
+                            {act.xmlUrl && (
+                              <a
+                                href={act.xmlUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={
+                                  act.xmlSha256
+                                    ? `XML oficial archivado (SHA-256: ${act.xmlSha256.slice(0, 12)}…)`
+                                    : 'XML oficial AEBOE'
+                                }
+                              >
+                                XML ↗
+                              </a>
+                            )}
                           </div>
 
                           {act.matches.length > 0 && (
                             <div className="boe-matches">
                               {act.matches.map((m) => (
                                 <div key={m.id} className="boe-match-row">
-                                  <span
-                                    className="swatch"
-                                    style={{ backgroundColor: m.partyColor, marginRight: 0 }}
-                                  />
-                                  <strong>{m.partyShortName}</strong>
-                                  <code>{m.code}</code>
-                                  <span
-                                    className={`badge ${m.reviewStatus === 'approved' ? 'ok' : m.reviewStatus === 'rejected' ? 'err' : 'warn'}`}
-                                  >
-                                    {RELATION_TYPE_LABELS[m.relationType] ?? m.relationType} (
-                                    {m.reviewStatus === 'approved'
-                                      ? 'validado'
-                                      : m.reviewStatus === 'rejected'
-                                        ? 'descartado'
-                                        : 'pendiente'}
-                                    )
-                                  </span>
-                                  <span>{m.summary}</span>
+                                  <div className="boe-match-head">
+                                    <span
+                                      className="swatch"
+                                      style={{ backgroundColor: m.partyColor, marginRight: 0 }}
+                                    />
+                                    <strong>{m.partyShortName}</strong>
+                                    <code>{m.code}</code>
+                                    <span
+                                      className={`badge ${m.reviewStatus === 'approved' ? 'ok' : m.reviewStatus === 'rejected' ? 'err' : 'warn'}`}
+                                    >
+                                      {RELATION_TYPE_LABELS[m.relationType] ?? m.relationType} (
+                                      {m.reviewStatus === 'approved'
+                                        ? 'validado'
+                                        : m.reviewStatus === 'rejected'
+                                          ? 'descartado'
+                                          : 'pendiente'}
+                                      )
+                                    </span>
+                                    <BoeQuoteBadge
+                                      status={m.boeQuoteStatus}
+                                      meta={m.boeQuoteMeta}
+                                    />
+                                    <span>{m.summary}</span>
+                                  </div>
+                                  {m.boeQuote && (
+                                    <blockquote className="boe-quote">
+                                      <div className="boe-quote-meta">
+                                        {m.boeArticle && <strong>{m.boeArticle}</strong>}
+                                        {m.analysisProvider && (
+                                          <span>
+                                            {m.analysisProvider}
+                                            {m.analysisModel ? `/${m.analysisModel}` : ''}
+                                          </span>
+                                        )}
+                                      </div>
+                                      «{m.boeQuote}»
+                                    </blockquote>
+                                  )}
                                 </div>
                               ))}
                             </div>
