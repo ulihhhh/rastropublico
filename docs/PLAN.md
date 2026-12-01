@@ -42,15 +42,16 @@ Objetivo: disponer de la infraestructura base, el archivo verificado de programa
 - [ ] Completar manualmente los 6 PDFs aún sin enlace directo en web (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`).
 - [ ] Consolidar el escrutinio definitivo (voto CERA), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
 
-### Fase 1 — Legislación (BOE) y seguimiento de promesas
+### Fase 1 — Legislación (BOE) y seguimiento de promesas *(en curso)*
 
 Objetivo: conectar el día a día legislativo con los compromisos archivados en Fase 0.
 
-- [ ] Worker de ingesta diaria de sumarios y disposiciones de la API de Datos Abiertos del BOE hacia `legal_acts`.
-- [ ] Clasificación temática y resumen asistido por IA (`boe_classification`) con revisión humana.
-- [ ] Cruce semántico BOE ↔ `manifesto_commitments` (`commitment_match`) mediante búsqueda vectorial en `pgvector`.
-- [ ] Seguimiento trazable del ciclo de vida de cada compromiso (`pending` → `in_progress` → `enacted` / `partial` / `contradicted` / `abandoned`) con evidencias vinculadas.
-- [ ] Vistas públicas en la web: buscador de compromisos, comparador por área entre partidos y panel de cumplimiento.
+- [x] Worker `ingest-boe` (coste 0 €) contra la API oficial de Datos Abiertos de AEBOE hacia `legal_acts` (secciones I y III, extracción de rango normativo, clasificación temática determinista y filtro de disposiciones sustantivas).
+- [x] Tabla `commitment_legal_matches` y worker `match-boe` (coste 0 €, motor léxico TF-IDF por dominio + alineación de área) que envía candidatos a `ai_review_queue` (`commitment_match`).
+- [x] Endpoints `/api/boe` y `/api/matches`, actualización transaccional de `fulfillment_status` al aprobar cruces en `/api/admin/review-queue/:id/decision`, pestaña **BOE** en el frontend y soporte de `commitment_match` en *Curación IA*.
+- [ ] Enriquecer el cruce semántico BOE ↔ `manifesto_commitments` con embeddings `pgvector` (Ollama local a coste 0 €) y/o clasificación de detalle para textos largos del XML del BOE.
+- [ ] Vistas públicas ampliadas en la web: comparador lado a lado entre partidos por área y panel de cumplimiento por partido.
+- [ ] Automatización gratuita del cron diario `ingest-boe` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.
 
 ### Fase 2 — Actividad parlamentaria (Congreso y Senado)
 

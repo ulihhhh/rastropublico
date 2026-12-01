@@ -1,19 +1,20 @@
 # Estado actual — Rastro Público
 
-**Última actualización:** 2026-11-30  
-**Fase activa:** Fase 0 completada (con primera extracción completa de referencia de los 6 programas archivados)
+**Última actualización:** 2026-12-01  
+**Fase activa:** Fase 1 en marcha (BOE ingerido y motor de cruce operativo a coste 0 €)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-Toda la arquitectura y los flujos de **Fase 0** están implementados, verificados y poblados con una primera base completa de referencia:
+La **Fase 0** está cerrada (2.772/2.772 compromisos publicados) y el núcleo de **Fase 1 (BOE + cruces con compromisos)** ya está operativo de extremo a extremo a **coste 0 €**:
 
-- `npm test` (22 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (26 tests unitarios en `api` y `workers`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
 - La línea base del Congreso refleja **los 350 de 350 escaños** provisionales del 29-N (13 partidos/coaliciones).
 - Hay **6 de 12 programas electorales archivados y extraídos** con hash `SHA-256` y conteo de páginas exacto (`unpdf`), cubriendo **317 de los 350 escaños**.
-- **2.772 compromisos electorales atómicos** extraídos con Antigravity (workflow paralelo de 65 bloques) usando la taxonomía afinada de **17 áreas** (incluida `administracion_publica`), puntuados con el **ranking heurístico explicable** (**534 relevancia alta**, **1.678 media**, **560 baja**) y **verificados literalmente contra los 6 PDFs originales** con `verify-quotes` (**2.758 citas verificadas — 99,49 %**; solo **14 `unverified`** para revisión manual), respaldados en `docs/programas/2026-11-29/commitments-29n-draft.json`.
-- La API y el frontend ofrecen **curación avanzada**: filtros por partido, área, acción, relevancia, verificación de cita, confianza y búsqueda; ordenación y paginación (`25/50/100`); edición manual del nivel de relevancia; aprobación/rechazo en lote (`bulk-decision`), aprobación por filtro sobre citas verificadas (`approve-by-filter`) y atajos de teclado (`J/K`, `A`, `E`, `R`, `X`).
+- **2.772 compromisos electorales atómicos** puntuados con ranking heurístico (**534 alta**, **1.678 media**, **560 baja**), verificados literalmente contra sus PDFs (**2.758 — 99,49 %**) y **100 % publicados** (`2.772 published`).
+- **483 disposiciones reales del BOE** ingeridas de los últimos 14 días (`2026-11-18` a `2026-12-01`, **174 sustantivas**) con `ingest-boe`, y **23 candidatos de cruce BOE ↔ Compromisos** generados a coste 0 € con `match-boe` en `ai_review_queue`.
+- La web cuenta ya con **6 pestañas** (*Resumen 29-N*, *Programas*, *Compromisos*, *BOE*, *Fuentes oficiales* y *Curación IA* con soporte tanto para extracción como para cruces `commitment_match`).
 
 ---
 
@@ -21,11 +22,11 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados, verificado
 
 | Componente | Estado | Qué está hecho | Pendiente |
 | :--- | :--- | :--- | :--- |
-| **`packages/db`** | Operativo | 8 tablas en Drizzle (`schema.ts`) con `pgvector` (768 dims). `seed.ts` idempotente con 15 fuentes, 13 partidos (350 escaños) y 12 fichas programáticas. | Actualizar resultados definitivos tras CERA, `roleStatus` tras investidura y pactos de gobierno. |
-| **`packages/workers`** | Operativo (Fase 0) | Jobs `archive-manifestos` (autodetección filtrada + `SHA-256` + conteo de páginas), `extract-manifesto` (IA configurable con taxonomía de 17 áreas) e `import-commitments` (importación validada con Zod, deduplicación y reemplazo seguro de borradores). 7 tests unitarios. | Generar embeddings `pgvector` (768 dims) para habilitar búsqueda semántica y añadir workers de Fase 1 (BOE). |
-| **`apps/api`** | Operativo | Hono + adaptador Netlify Functions v2. Endpoints: `/api/health`, `/api/overview`, `/api/parties`, `/api/manifestos`, `/api/commitments` (con filtros y búsqueda), `/api/sources`, `/api/admin/review-queue` y `POST /api/admin/review-queue/:id/decision` (transaccional + `ADMIN_API_TOKEN`). 5 tests unitarios. | Endpoints de Fase 1 (`legal_acts` / BOE y cruces con compromisos). |
-| **`apps/web`** | Operativo | React 19 + Vite con 4 KPIs y 5 pestañas: *Resumen 29-N*, *Programas* (con págs.), *Compromisos* (buscador + filtros en 17 áreas), *Fuentes oficiales* y *Curación IA* interactiva. Arranque unificado con `npm run dev` (`scripts/dev.mjs`). | Vistas públicas de Fase 1 (BOE, comparador entre partidos, cumplimiento). |
-| **Despliegue / CI** | Base lista | `netlify.toml` configurado y repositorio público en GitHub (`ulihhhh/rastropublico`). | Añadir workflow de GitHub Actions (test/typecheck/build) y PostgreSQL gestionado para producción. |
+| **`packages/db`** | Operativo | 9 tablas en Drizzle (`schema.ts`, incluida `commitment_legal_matches`) con `pgvector` (768 dims), motor determinista de relevancia (`relevance.ts`) y migraciones SQL (`0001`, `0002`, `0003`). `seed.ts` con 15 fuentes, 13 partidos (350 escaños) y 12 fichas programáticas. | Actualizar resultados definitivos tras CERA, `roleStatus` tras investidura y pactos de gobierno. |
+| **`packages/workers`** | Operativo (Fase 0 + Fase 1) | 7 jobs CLI: `archive-manifestos`, `extract-manifesto`, `import-commitments`, `score-commitments`, `verify-quotes`, `ingest-boe` (AEBOE JSON oficial) y `match-boe` (TF-IDF legal por dominio a coste 0 €). 16 tests unitarios. | Embeddings locales `pgvector` (Ollama, coste 0 €) para reforzar el cruce semántico + lectura opcional del XML completo del BOE. |
+| **`apps/api`** | Operativo | Hono + adaptador Netlify Functions v2. Endpoints: `/api/health`, `/api/overview`, `/api/parties`, `/api/manifestos`, `/api/commitments`, `/api/boe`, `/api/matches`, `/api/sources`, `/api/admin/review-queue`, `decision` (actualiza también `fulfillment_status` al aprobar cruces BOE), `bulk-decision` y `approve-by-filter`. 10 tests unitarios. | Endpoints de comparador entre partidos y métricas de cumplimiento por partido. |
+| **`apps/web`** | Operativo | React 19 + Vite con 5 KPIs y 6 pestañas: *Resumen 29-N*, *Programas*, *Compromisos*, *BOE* (filtros, enlaces HTML/PDF y cruces), *Fuentes oficiales* y *Curación IA* (programas + cruces BOE, lotes, atajos `J/K/A/E/R/X`). | Comparador entre partidos y vista agregada de cumplimiento por legislatura. |
+| **Despliegue / CI** | Base lista | `netlify.toml` configurado y repositorio público en GitHub (`ulihhhh/rastropublico`). | Workflow gratuito de GitHub Actions (CI + cron diario `ingest-boe` + `match-boe` cuando haya BD cloud). |
 
 ---
 
@@ -56,18 +57,19 @@ Toda la arquitectura y los flujos de **Fase 0** están implementados, verificado
 
 - **Fuentes oficiales y fiscalizadoras:** 15.
 - **Partidos (escrutinio provisional 29-N):** 13 formaciones = **350 / 350 escaños**.
-- **Compromisos (`manifesto_commitments`):** 2.772 (`draft_ai`, 0 `published` todavía).
-- **Cola de revisión IA (`ai_review_queue`):** 2.772 pendientes (`manifesto_extraction`, `antigravity/antigravity-flash-workflow`).
-- **Normas del BOE (`legal_acts`):** 0 (Fase 1).
+- **Compromisos (`manifesto_commitments`):** **2.772 `published`** (`0 draft_ai`, `0 rejected`).
+- **Normas del BOE (`legal_acts`):** **483** disposiciones (`2026-11-18` a `2026-12-01`, **174 sustantivas**).
+- **Cruces BOE ↔ Compromisos (`commitment_legal_matches`):** **23 candidatos** pendientes de curación.
+- **Cola de revisión IA (`ai_review_queue`):** **23 pendientes** (todos `commitment_match`; `2.772 approved` de extracción).
 
 ---
 
 ## 5. Verificaciones ejecutadas
 
-- `npm test`: **22/22 OK** (`@rastropublico/workers`: 12, `@rastropublico/api`: 10).
+- `npm test`: **26/26 OK** (`@rastropublico/workers`: 16, `@rastropublico/api`: 10).
 - `npm run typecheck`: **OK** en los 4 workspaces.
 - `npm run build`: **OK** en los 4 workspaces.
-- Migraciones `0001_add_commitment_relevance.sql` y `0002_add_quote_verification.sql`, `score-commitments` (534 Alta, 1.678 Media, 560 Baja) y `verify-quotes --fix-pages` (**2.758/2.772 verificadas literalmente — 99,49 %**, 14 `unverified`) ejecutados sobre PostgreSQL 18.
+- Migraciones `0001`, `0002` y `0003`, `ingest-boe --days=14` (483 normas reales) y `match-boe --min-score=0.35 --max-per-act=3` (23 candidatos) verificados sobre PostgreSQL 18.
 
 ---
 

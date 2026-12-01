@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import {
   aiReviewQueue,
+  commitmentLegalMatches,
   db,
   defaultScoreForImportance,
   ingestionRuns,
+  legalActs,
   manifestoCommitments,
   manifestoDocuments,
   parties,
@@ -26,6 +28,7 @@ export interface EditedCommitmentPayload {
   fulfillmentStatus?: string;
   importanceLevel?: ImportanceLevel;
   relevanceScore?: number;
+  relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
 }
 
 export interface ReviewDecisionInput {
@@ -55,6 +58,7 @@ export interface ApproveByFilterInput {
 const VALID_ACTIONS = new Set<ReviewDecisionAction>(['approve', 'edit', 'reject']);
 const VALID_IMPORTANCE = new Set<ImportanceLevel>(['high', 'medium', 'low']);
 const VALID_QUOTE_STATUSES = new Set(['verified', 'page_mismatch', 'partial', 'unverified', 'pending']);
+const VALID_RELATION_TYPES = new Set(['enacts', 'advances', 'partial', 'contradicts', 'related']);
 
 export function verifyAdminToken(
   expectedToken: string | undefined,
@@ -131,6 +135,16 @@ export function validateReviewDecisionBody(
         return { ok: false, error: 'relevanceScore debe ser un entero entre 0 y 100' };
       }
       editedPayload.relevanceScore = ep.relevanceScore;
+    }
+    if (typeof ep.relationType === 'string') {
+      const rel = ep.relationType.trim();
+      if (!VALID_RELATION_TYPES.has(rel)) {
+        return {
+          ok: false,
+          error: 'relationType debe ser enacts, advances, partial, contradicts o related',
+        };
+      }
+      editedPayload.relationType = rel as EditedCommitmentPayload['relationType'];
     }
   }
 
@@ -299,6 +313,20 @@ export function createApp() {
       })
       .from(manifestoCommitments);
 
+    const [boeStats] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        relevant: sql<number>`count(*) FILTER (WHERE ${legalActs.isRelevant} = true)::int`,
+      })
+      .from(legalActs);
+
+    const [matchStats] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        approved: sql<number>`count(*) FILTER (WHERE ${commitmentLegalMatches.reviewStatus} = 'approved')::int`,
+      })
+      .from(commitmentLegalMatches);
+
     const [{ total: pendingReviewsTotal }] = await db
       .select({ total: sql<number>`count(*)::int` })
       .from(aiReviewQueue)
@@ -315,6 +343,10 @@ export function createApp() {
         commitmentsPublishedCount: commitmentStats?.published ?? 0,
         commitmentsHighCount: commitmentStats?.highImportance ?? 0,
         commitmentsQuoteVerifiedCount: commitmentStats?.quoteVerified ?? 0,
+        legalActsCount: boeStats?.total ?? 0,
+        legalActsRelevantCount: boeStats?.relevant ?? 0,
+        legalMatchesTotalCount: matchStats?.total ?? 0,
+        legalMatchesApprovedCount: matchStats?.approved ?? 0,
         sourcesCount: sourceRows.length,
         pendingReviewsCount: pendingReviewsTotal ?? pendingReviews.length,
         adminAuthRequired: Boolean(process.env.ADMIN_API_TOKEN?.trim()),
@@ -457,6 +489,182 @@ export function createApp() {
     return c.json({ data: rows });
   });
 
+  app.get('/api/boe', async (c) => {
+    const section = c.req.query('section')?.trim();
+    const rank = c.req.query('rank')?.trim();
+    const policyArea = c.req.query('policyArea')?.trim();
+    const relevantOnly = c.req.query('relevantOnly') === 'true';
+    const q = c.req.query('q')?.trim();
+    const from = c.req.query('from')?.trim();
+    const to = c.req.query('to')?.trim();
+    const limit = parseBoundedInt(c.req.query('limit'), 30, 1, 100);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
+
+    const conditions: SQL[] = [];
+    if (section && section !== 'all') {
+      conditions.push(eq(legalActs.sectionCode, section));
+    }
+    if (rank && rank !== 'all') {
+      conditions.push(eq(legalActs.rank, rank));
+    }
+    if (policyArea && policyArea !== 'all') {
+      conditions.push(eq(legalActs.policyArea, policyArea));
+    }
+    if (relevantOnly) {
+      conditions.push(eq(legalActs.isRelevant, true));
+    }
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
+      conditions.push(gte(legalActs.publishedAt, new Date(`${from}T00:00:00Z`)));
+    }
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      conditions.push(lte(legalActs.publishedAt, new Date(`${to}T23:59:59Z`)));
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const searchCond = or(
+        ilike(legalActs.title, pattern),
+        ilike(legalActs.boeId, pattern),
+        ilike(legalActs.department, pattern),
+        ilike(legalActs.epigraph, pattern),
+      );
+      if (searchCond) conditions.push(searchCond);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [acts, [{ total }], rankRows] = await Promise.all([
+      db
+        .select()
+        .from(legalActs)
+        .where(whereClause)
+        .orderBy(desc(legalActs.publishedAt), asc(legalActs.boeId))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(legalActs)
+        .where(whereClause),
+      db
+        .selectDistinct({ rank: legalActs.rank })
+        .from(legalActs)
+        .orderBy(asc(legalActs.rank)),
+    ]);
+
+    const actIds = acts.map((a) => a.id);
+    const matchRows =
+      actIds.length > 0
+        ? await db
+            .select({
+              id: commitmentLegalMatches.id,
+              legalActId: commitmentLegalMatches.legalActId,
+              commitmentId: commitmentLegalMatches.commitmentId,
+              relationType: commitmentLegalMatches.relationType,
+              score: commitmentLegalMatches.score,
+              rationale: commitmentLegalMatches.rationale,
+              reviewStatus: commitmentLegalMatches.reviewStatus,
+              code: manifestoCommitments.code,
+              summary: manifestoCommitments.summary,
+              partySlug: parties.slug,
+              partyShortName: parties.shortName,
+              partyColor: parties.colorHex,
+            })
+            .from(commitmentLegalMatches)
+            .innerJoin(
+              manifestoCommitments,
+              eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
+            )
+            .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+            .where(inArray(commitmentLegalMatches.legalActId, actIds))
+            .orderBy(desc(commitmentLegalMatches.score))
+        : [];
+
+    const matchesByActId = new Map<number, typeof matchRows>();
+    for (const m of matchRows) {
+      const list = matchesByActId.get(m.legalActId) ?? [];
+      list.push(m);
+      matchesByActId.set(m.legalActId, list);
+    }
+
+    const enriched = acts.map((act) => ({
+      ...act,
+      matches: matchesByActId.get(act.id) ?? [],
+    }));
+
+    return c.json({
+      data: enriched,
+      count: enriched.length,
+      total: total ?? enriched.length,
+      limit,
+      offset,
+      ranks: rankRows.map((r) => r.rank).filter((r): r is string => Boolean(r)),
+    });
+  });
+
+  app.get('/api/matches', async (c) => {
+    const reviewStatus = c.req.query('reviewStatus')?.trim() ?? 'approved';
+    const partySlug = c.req.query('party')?.trim();
+    const limit = parseBoundedInt(c.req.query('limit'), 50, 1, 200);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
+
+    const conditions: SQL[] = [];
+    if (reviewStatus && reviewStatus !== 'all') {
+      conditions.push(eq(commitmentLegalMatches.reviewStatus, reviewStatus));
+    }
+    if (partySlug && partySlug !== 'all') {
+      conditions.push(eq(parties.slug, partySlug));
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: commitmentLegalMatches.id,
+          relationType: commitmentLegalMatches.relationType,
+          score: commitmentLegalMatches.score,
+          rationale: commitmentLegalMatches.rationale,
+          matchSource: commitmentLegalMatches.matchSource,
+          reviewStatus: commitmentLegalMatches.reviewStatus,
+          createdAt: commitmentLegalMatches.createdAt,
+          commitmentId: manifestoCommitments.id,
+          commitmentCode: manifestoCommitments.code,
+          commitmentSummary: manifestoCommitments.summary,
+          commitmentPolicyArea: manifestoCommitments.policyArea,
+          commitmentFulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColor: parties.colorHex,
+          legalActId: legalActs.id,
+          boeId: legalActs.boeId,
+          boeTitle: legalActs.title,
+          boeRank: legalActs.rank,
+          boePublishedAt: legalActs.publishedAt,
+          boeSourceUrl: legalActs.sourceUrl,
+        })
+        .from(commitmentLegalMatches)
+        .innerJoin(
+          manifestoCommitments,
+          eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
+        )
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .innerJoin(legalActs, eq(commitmentLegalMatches.legalActId, legalActs.id))
+        .where(whereClause)
+        .orderBy(desc(commitmentLegalMatches.score), desc(legalActs.publishedAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(commitmentLegalMatches)
+        .innerJoin(
+          manifestoCommitments,
+          eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
+        )
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(whereClause),
+    ]);
+
+    return c.json({ data: rows, count: rows.length, total: total ?? rows.length, limit, offset });
+  });
+
   app.get('/api/admin/review-queue', async (c) => {
     const status = c.req.query('status')?.trim() ?? 'pending';
     const taskType = c.req.query('taskType')?.trim();
@@ -552,10 +760,20 @@ export function createApp() {
         })
         .from(aiReviewQueue)
         .leftJoin(
-          manifestoCommitments,
+          commitmentLegalMatches,
           and(
-            eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
-            eq(aiReviewQueue.targetId, manifestoCommitments.id),
+            eq(aiReviewQueue.targetTable, 'commitment_legal_matches'),
+            eq(aiReviewQueue.targetId, commitmentLegalMatches.id),
+          ),
+        )
+        .leftJoin(
+          manifestoCommitments,
+          or(
+            and(
+              eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
+              eq(aiReviewQueue.targetId, manifestoCommitments.id),
+            ),
+            eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
           ),
         )
         .leftJoin(parties, eq(manifestoCommitments.partyId, parties.id))
@@ -567,10 +785,20 @@ export function createApp() {
         .select({ total: sql<number>`count(*)::int` })
         .from(aiReviewQueue)
         .leftJoin(
-          manifestoCommitments,
+          commitmentLegalMatches,
           and(
-            eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
-            eq(aiReviewQueue.targetId, manifestoCommitments.id),
+            eq(aiReviewQueue.targetTable, 'commitment_legal_matches'),
+            eq(aiReviewQueue.targetId, commitmentLegalMatches.id),
+          ),
+        )
+        .leftJoin(
+          manifestoCommitments,
+          or(
+            and(
+              eq(aiReviewQueue.targetTable, 'manifesto_commitments'),
+              eq(aiReviewQueue.targetId, manifestoCommitments.id),
+            ),
+            eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
           ),
         )
         .leftJoin(parties, eq(manifestoCommitments.partyId, parties.id))
@@ -636,6 +864,21 @@ export function createApp() {
             updatedAt: now,
           })
           .where(inArray(manifestoCommitments.id, commitmentIds));
+      }
+
+      const matchIds = items
+        .filter((i) => i.targetTable === 'commitment_legal_matches' && i.targetId !== null)
+        .map((i) => i.targetId as number);
+
+      if (matchIds.length > 0) {
+        await tx
+          .update(commitmentLegalMatches)
+          .set({
+            reviewStatus: action === 'approve' ? 'approved' : 'rejected',
+            ...(reviewerNotes ? { reviewerNotes } : {}),
+            reviewedAt: now,
+          })
+          .where(inArray(commitmentLegalMatches.id, matchIds));
       }
 
       return foundIds.length;
@@ -849,6 +1092,51 @@ export function createApp() {
           .update(manifestoCommitments)
           .set(commitmentPatch)
           .where(eq(manifestoCommitments.id, existing.targetId));
+      }
+
+      if (existing.targetTable === 'commitment_legal_matches' && existing.targetId) {
+        const [matchRow] = await tx
+          .select()
+          .from(commitmentLegalMatches)
+          .where(eq(commitmentLegalMatches.id, existing.targetId))
+          .limit(1);
+
+        if (matchRow) {
+          const finalRelation = editedPayload?.relationType ?? matchRow.relationType;
+          const matchStatus = action === 'reject' ? 'rejected' : 'approved';
+          await tx
+            .update(commitmentLegalMatches)
+            .set({
+              reviewStatus: matchStatus,
+              relationType: finalRelation,
+              reviewerNotes: reviewerNotes ?? matchRow.reviewerNotes,
+              reviewedAt: new Date(),
+            })
+            .where(eq(commitmentLegalMatches.id, matchRow.id));
+
+          if (matchStatus === 'approved') {
+            const nextFulfillment =
+              finalRelation === 'enacts'
+                ? 'enacted'
+                : finalRelation === 'partial'
+                  ? 'partial'
+                  : finalRelation === 'contradicts'
+                    ? 'contradicted'
+                    : finalRelation === 'advances'
+                      ? 'in_progress'
+                      : null;
+
+            if (nextFulfillment) {
+              await tx
+                .update(manifestoCommitments)
+                .set({
+                  fulfillmentStatus: nextFulfillment,
+                  updatedAt: new Date(),
+                })
+                .where(eq(manifestoCommitments.id, matchRow.commitmentId));
+            }
+          }
+        }
       }
 
       const mergedPayload = editedPayload

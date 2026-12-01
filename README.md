@@ -46,6 +46,10 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- archive-manifestos` — descarga o indexa PDFs en `docs/programas/2026-11-29/`, cuenta páginas y actualiza `manifest.json` + hashes `SHA-256`
 - `npm run worker -- extract-manifesto --party=pp --from-page=15 --limit-pages=4 --model=qwen3.5:9b --skip-embeddings` — extrae compromisos atómicos de los PDFs archivados y los envía a `ai_review_queue`
 - `npm run worker -- import-commitments --file=docs/programas/2026-11-29/commitments-29n-draft.json --replace-drafts` — importa el dataset de referencia de compromisos validado en PostgreSQL y `ai_review_queue`
+- `npm run worker -- score-commitments` — recalcula puntuación y nivel de relevancia heurística
+- `npm run worker -- verify-quotes --fix-pages` — verifica citas literales contra los PDFs archivados
+- `npm run worker -- ingest-boe --days=7` — ingiere sumarios oficiales del BOE (Secciones I y III) desde la API de Datos Abiertos de AEBOE
+- `npm run worker -- match-boe --min-score=0.35` — cruza normas sustantivas del BOE con compromisos publicados (motor léxico TF-IDF, coste 0 €) y propone candidatos en `ai_review_queue`
 
 ## Documentación
 

@@ -505,3 +505,29 @@ kbd {
   border-top: 1px solid var(--border);
   font-size: 0.88rem;
 }
+
+.boe-box {
+  margin: 0.5rem 0 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #d4dde6;
+  border-radius: 6px;
+  background: #f3f7fb;
+  font-size: 0.88rem;
+}
+
+.boe-matches {
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.boe-match-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}

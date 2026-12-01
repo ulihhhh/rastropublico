@@ -7,6 +7,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Fase 1 — Ingesta del BOE y cruce con compromisos (coste 0 €):**
+  - Esquema y migración `packages/db/migrations/0003_phase1_boe_and_matches.sql`: ampliada `legal_acts` (`section_code`, `section_name`, `epigraph`, `policy_area`, `pdf_url`, `xml_url`, `is_relevant`) y creada la tabla `commitment_legal_matches`.
+  - Worker `ingest-boe` (`packages/workers/src/jobs/ingest-boe.ts`): consulta la API oficial de Datos Abiertos de AEBOE (`sumario/YYYYMMDD`), extrae rango normativo, clasifica en las 17 áreas temáticas y filtra ruido de sección III (483 normas reales ingeridas de los últimos 14 días, 174 sustantivas).
+  - Worker `match-boe` (`packages/workers/src/jobs/match-boe.ts`): motor léxico TF-IDF por dominio + alineación de área a coste 0 € que propone candidatos `commitment_match` en `ai_review_queue` (23 candidatos iniciales sobre las 174 normas sustantivas).
+  - API (`/api/boe`, `/api/matches`, actualización de `fulfillment_status` al aprobar cruces en `decision`) y nueva pestaña **BOE** + soporte de `commitment_match` en *Curación IA* en `apps/web`.
+  - 4 nuevos tests unitarios en `packages/workers/src/jobs/boe.test.ts` (total: 26 tests pasando).
 - **Verificador determinista de citas contra PDF (`verify-quotes`):**
   - Nuevas columnas `quote_verification_status` (`verified`, `page_mismatch`, `partial`, `unverified`, `pending`) y `quote_verification_meta` en `manifesto_commitments` (migración `packages/db/migrations/0002_add_quote_verification.sql`).
   - Worker `packages/workers/src/jobs/verify-quotes.ts` (deshace guiones de salto de línea de PDF, verifica coincidencia literal por página/cruce de página/resto del PDF y similitud de bigramas, con `--fix-pages`): **2.758/2.772 citas verificadas literalmente (99,49 %)** y solo 14 marcadas como `unverified`.

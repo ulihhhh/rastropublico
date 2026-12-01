@@ -135,6 +135,45 @@ export interface PaginatedResponse<T> {
   offset: number;
 }
 
+export interface BoeActMatchRow {
+  id: number;
+  legalActId: number;
+  commitmentId: number;
+  relationType: string;
+  score: string;
+  rationale: string;
+  reviewStatus: string;
+  code: string;
+  summary: string;
+  partySlug: string;
+  partyShortName: string;
+  partyColor: string;
+}
+
+export interface BoeActRow {
+  id: number;
+  boeId: string;
+  title: string;
+  department: string | null;
+  rank: string | null;
+  sectionCode: string | null;
+  sectionName: string | null;
+  epigraph: string | null;
+  policyArea: string | null;
+  publishedAt: string;
+  sourceUrl: string;
+  pdfUrl: string | null;
+  xmlUrl: string | null;
+  isRelevant: boolean;
+  summary: string | null;
+  reviewStatus: string;
+  matches: BoeActMatchRow[];
+}
+
+export interface BoeResponse extends PaginatedResponse<BoeActRow> {
+  ranks: string[];
+}
+
 export interface OverviewResponse {
   stats: {
     partiesCount: number;
@@ -144,6 +183,10 @@ export interface OverviewResponse {
     commitmentsPublishedCount: number;
     commitmentsHighCount: number;
     commitmentsQuoteVerifiedCount: number;
+    legalActsCount: number;
+    legalActsRelevantCount: number;
+    legalMatchesTotalCount: number;
+    legalMatchesApprovedCount: number;
     sourcesCount: number;
     pendingReviewsCount: number;
     adminAuthRequired: boolean;
@@ -205,8 +248,37 @@ export async function fetchCommitments(filters: {
   return (await res.json()) as PaginatedResponse<CommitmentRow>;
 }
 
+export async function fetchBoeActs(filters: {
+  section?: string;
+  rank?: string;
+  policyArea?: string;
+  relevantOnly?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<BoeResponse> {
+  const params = new URLSearchParams();
+  if (filters.section && filters.section !== 'all') params.set('section', filters.section);
+  if (filters.rank && filters.rank !== 'all') params.set('rank', filters.rank);
+  if (filters.policyArea && filters.policyArea !== 'all') {
+    params.set('policyArea', filters.policyArea);
+  }
+  if (filters.relevantOnly) params.set('relevantOnly', 'true');
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.limit) params.set('limit', String(filters.limit));
+  if (filters.offset) params.set('offset', String(filters.offset));
+
+  const qs = params.toString();
+  const res = await fetch(`/api/boe${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar normas del BOE (${res.status})`);
+  }
+  return (await res.json()) as BoeResponse;
+}
+
 export async function fetchReviewQueue(filters: {
   status: string;
+  taskType?: string;
   party?: string;
   policyArea?: string;
   actionType?: string;
@@ -223,6 +295,7 @@ export async function fetchReviewQueue(filters: {
     limit: String(filters.limit ?? 25),
     offset: String(filters.offset ?? 0),
   });
+  if (filters.taskType && filters.taskType !== 'all') params.set('taskType', filters.taskType);
   if (filters.party && filters.party !== 'all') params.set('party', filters.party);
   if (filters.policyArea && filters.policyArea !== 'all') {
     params.set('policyArea', filters.policyArea);
@@ -264,6 +337,7 @@ export async function submitReviewDecision(input: {
     verbatimQuote?: string;
     pageNumber?: number | null;
     importanceLevel?: ImportanceLevel;
+    relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
   };
   adminToken?: string;
 }): Promise<void> {

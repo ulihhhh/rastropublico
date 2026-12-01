@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  fetchBoeActs,
   fetchCommitments,
   fetchOverview,
   fetchReviewQueue,
   submitApproveByFilter,
   submitBulkReviewDecision,
   submitReviewDecision,
+  type BoeActRow,
   type CommitmentRow,
   type ImportanceLevel,
   type OverviewResponse,
@@ -14,7 +16,7 @@ import {
   type ReviewQueueItem,
 } from './api';
 
-type Tab = 'resumen' | 'programas' | 'compromisos' | 'fuentes' | 'cola';
+type Tab = 'resumen' | 'programas' | 'compromisos' | 'boe' | 'fuentes' | 'cola';
 
 const SOURCE_TYPE_LABEL: Record<string, string> = {
   official_primary: 'Fuente oficial primaria',
@@ -77,7 +79,16 @@ const REVIEW_STATUS_META: Record<string, { label: string; tone: string }> = {
   rejected: { label: 'Rechazado', tone: 'err' },
 };
 
+const RELATION_TYPE_LABELS: Record<string, string> = {
+  enacts: 'Cumple / promulga',
+  advances: 'Avanza (en curso)',
+  partial: 'Cumplimiento parcial',
+  contradicts: 'Contradice',
+  related: 'Relacionado',
+};
+
 const COMMITMENTS_PAGE_SIZE = 40;
+const BOE_PAGE_SIZE = 30;
 const QUEUE_PAGE_SIZE = 25;
 
 function formatBytes(bytes: number | null): string {
@@ -181,6 +192,7 @@ interface ReviewCardProps {
       verbatimQuote?: string;
       pageNumber?: number | null;
       importanceLevel?: ImportanceLevel;
+      relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
     };
   }) => Promise<void>;
 }
@@ -207,12 +219,26 @@ function ReviewCard({
     item.importanceLevel ??
     ((readStringField(payload, 'importanceLevel') as ImportanceLevel) || 'medium');
 
+  const isMatchTask = item.taskType === 'commitment_match';
+  const initialRelationType = (readStringField(payload, 'relationType') || 'related') as
+    | 'enacts'
+    | 'advances'
+    | 'partial'
+    | 'contradicts'
+    | 'related';
+  const boeId = readStringField(payload, 'boeId');
+  const boeTitle = readStringField(payload, 'boeTitle');
+  const boeRank = readStringField(payload, 'boeRank');
+  const boeSourceUrl = readStringField(payload, 'boeSourceUrl');
+  const matchRationale = readStringField(payload, 'rationale');
+
   const [policyArea, setPolicyArea] = useState(initialPolicyArea);
   const [actionType, setActionType] = useState(initialActionType);
   const [summary, setSummary] = useState(initialSummary);
   const [verbatimQuote, setVerbatimQuote] = useState(initialQuote);
   const [pageNumber, setPageNumber] = useState(initialPage);
   const [importanceLevel, setImportanceLevel] = useState<ImportanceLevel>(initialImportance);
+  const [relationType, setRelationType] = useState(initialRelationType);
   const [reviewerNotes, setReviewerNotes] = useState(item.reviewerNotes ?? '');
 
   useEffect(() => {
@@ -221,13 +247,14 @@ function ReviewCard({
     }
   }, [isActive]);
 
-  const isDirty =
-    policyArea !== initialPolicyArea ||
-    actionType !== initialActionType ||
-    summary !== initialSummary ||
-    verbatimQuote !== initialQuote ||
-    pageNumber !== initialPage ||
-    importanceLevel !== initialImportance;
+  const isDirty = isMatchTask
+    ? relationType !== initialRelationType
+    : policyArea !== initialPolicyArea ||
+      actionType !== initialActionType ||
+      summary !== initialSummary ||
+      verbatimQuote !== initialQuote ||
+      pageNumber !== initialPage ||
+      importanceLevel !== initialImportance;
 
   const statusMeta = REVIEW_STATUS_META[item.status] ?? { label: item.status, tone: 'muted' };
   const partyShortName = item.partyShortName ?? readStringField(payload, 'partyShortName');
@@ -280,7 +307,35 @@ function ReviewCard({
         </span>
       </div>
 
-      {reasons.length > 0 && !editing && (
+      {isMatchTask && (
+        <div className="boe-box">
+          <div className="item-meta" style={{ marginBottom: '0.3rem' }}>
+            <span className="badge accent" style={{ background: '#143d59', color: '#fff' }}>
+              Cruce BOE ↔ Compromiso
+            </span>
+            {boeId && <code>{boeId}</code>}
+            {boeRank && <span className="badge muted">{boeRank}</span>}
+            <span className="badge warn">
+              {RELATION_TYPE_LABELS[relationType] ?? relationType}
+            </span>
+            {boeSourceUrl && (
+              <a href={boeSourceUrl} target="_blank" rel="noreferrer">
+                Ver en BOE oficial ↗
+              </a>
+            )}
+          </div>
+          <div>
+            <strong>{boeTitle}</strong>
+          </div>
+          {matchRationale && (
+            <div className="muted" style={{ marginTop: '0.25rem', fontSize: '0.82rem' }}>
+              {matchRationale}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isMatchTask && reasons.length > 0 && !editing && (
         <p className="reasons-line">Señales de relevancia: {reasons.join(' · ')}</p>
       )}
 
@@ -289,6 +344,30 @@ function ReviewCard({
           <p className="item-summary">{summary || '(Sin resumen)'}</p>
           {verbatimQuote && <blockquote className="quote">«{verbatimQuote}»</blockquote>}
         </>
+      ) : isMatchTask ? (
+        <div className="review-editor">
+          <p className="item-summary">{summary}</p>
+          <div className="review-grid">
+            <label className="field">
+              Relación con el compromiso
+              <select
+                className="select"
+                value={relationType}
+                onChange={(e) =>
+                  setRelationType(
+                    e.target.value as 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related',
+                  )
+                }
+              >
+                {Object.entries(RELATION_TYPE_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
       ) : (
         <div className="review-editor">
           <div className="review-grid">
@@ -403,14 +482,16 @@ function ReviewCard({
                     id: item.id,
                     action: 'edit',
                     reviewerNotes: reviewerNotes || undefined,
-                    editedPayload: {
-                      policyArea,
-                      actionType,
-                      summary,
-                      verbatimQuote,
-                      pageNumber: pageNumber ? Number(pageNumber) : null,
-                      importanceLevel,
-                    },
+                    editedPayload: isMatchTask
+                      ? { relationType }
+                      : {
+                          policyArea,
+                          actionType,
+                          summary,
+                          verbatimQuote,
+                          pageNumber: pageNumber ? Number(pageNumber) : null,
+                          importanceLevel,
+                        },
                   })
                 }
               >
@@ -466,8 +547,21 @@ export function App() {
   const [sortFilter, setSortFilter] = useState('relevance_desc');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Filtros y paginación del BOE
+  const [boeActs, setBoeActs] = useState<BoeActRow[]>([]);
+  const [boeTotal, setBoeTotal] = useState(0);
+  const [boeRanks, setBoeRanks] = useState<string[]>([]);
+  const [boeOffset, setBoeOffset] = useState(0);
+  const [boeLoading, setBoeLoading] = useState(false);
+  const [boeSection, setBoeSection] = useState('all');
+  const [boeRank, setBoeRank] = useState('all');
+  const [boeArea, setBoeArea] = useState('all');
+  const [boeRelevantOnly, setBoeRelevantOnly] = useState(false);
+  const [boeQuery, setBoeQuery] = useState('');
+
   // Filtros, paginación, lotes y atajos de Curación IA
   const [queueStatus, setQueueStatus] = useState('pending');
+  const [queueTaskType, setQueueTaskType] = useState('all');
   const [queueParty, setQueueParty] = useState('all');
   const [queueArea, setQueueArea] = useState('all');
   const [queueAction, setQueueAction] = useState('all');
@@ -537,11 +631,34 @@ export function App() {
     commitmentsOffset,
   ]);
 
+  const loadBoe = useCallback(async () => {
+    setBoeLoading(true);
+    try {
+      const res = await fetchBoeActs({
+        section: boeSection,
+        rank: boeRank,
+        policyArea: boeArea,
+        relevantOnly: boeRelevantOnly,
+        q: boeQuery,
+        limit: BOE_PAGE_SIZE,
+        offset: boeOffset,
+      });
+      setBoeActs(res.data);
+      setBoeTotal(res.total);
+      setBoeRanks(res.ranks);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBoeLoading(false);
+    }
+  }, [boeSection, boeRank, boeArea, boeRelevantOnly, boeQuery, boeOffset]);
+
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
     try {
       const res = await fetchReviewQueue({
         status: queueStatus,
+        taskType: queueTaskType,
         party: queueParty,
         policyArea: queueArea,
         actionType: queueAction,
@@ -568,6 +685,7 @@ export function App() {
     }
   }, [
     queueStatus,
+    queueTaskType,
     queueParty,
     queueArea,
     queueAction,
@@ -589,6 +707,12 @@ export function App() {
       void loadCommitments();
     }
   }, [tab, loadCommitments]);
+
+  useEffect(() => {
+    if (tab === 'boe') {
+      void loadBoe();
+    }
+  }, [tab, loadBoe]);
 
   useEffect(() => {
     if (tab === 'cola') {
@@ -787,6 +911,7 @@ export function App() {
               ['resumen', 'Resumen 29-N'],
               ['programas', 'Programas'],
               ['compromisos', 'Compromisos'],
+              ['boe', 'BOE'],
               ['fuentes', 'Fuentes oficiales'],
               [
                 'cola',
@@ -839,6 +964,14 @@ export function App() {
                 <span className="kpi-sub">
                   {data.stats.commitmentsPublishedCount} publicados ·{' '}
                   {data.stats.commitmentsQuoteVerifiedCount} citas verificadas
+                </span>
+              </article>
+              <article className="kpi">
+                <span className="kpi-label">Normas del BOE</span>
+                <strong className="kpi-value">{data.stats.legalActsCount}</strong>
+                <span className="kpi-sub">
+                  {data.stats.legalActsRelevantCount} sustantivas ·{' '}
+                  {data.stats.legalMatchesApprovedCount} cruces aprobados
                 </span>
               </article>
               <article className="kpi">
@@ -1216,6 +1349,194 @@ export function App() {
               </section>
             )}
 
+            {tab === 'boe' && (
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2>Boletín Oficial del Estado (BOE) — Normas y disposiciones</h2>
+                    <p className="muted">
+                      Ingerido desde la API oficial de Datos Abiertos de AEBOE (<code>ingest-boe</code>)
+                      y cruzado contra los compromisos electorales publicados (<code>match-boe</code>).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="filters-bar">
+                  <select
+                    className="select"
+                    aria-label="Filtrar por sección BOE"
+                    value={boeSection}
+                    onChange={(e) => {
+                      setBoeSection(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las secciones</option>
+                    <option value="1">Sección I — Disposiciones generales</option>
+                    <option value="3">Sección III — Otras disposiciones</option>
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar por rango normativo"
+                    value={boeRank}
+                    onChange={(e) => {
+                      setBoeRank(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  >
+                    <option value="all">Todos los rangos</option>
+                    {boeRanks.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar por área temática"
+                    value={boeArea}
+                    onChange={(e) => {
+                      setBoeArea(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las áreas</option>
+                    {Object.entries(POLICY_AREA_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={boeRelevantOnly}
+                      onChange={(e) => {
+                        setBoeRelevantOnly(e.target.checked);
+                        setBoeOffset(0);
+                      }}
+                    />
+                    Solo normas sustantivas
+                  </label>
+
+                  <input
+                    type="search"
+                    className="input grow"
+                    placeholder="Buscar por BOE-A-..., título o ministerio..."
+                    value={boeQuery}
+                    onChange={(e) => {
+                      setBoeQuery(e.target.value);
+                      setBoeOffset(0);
+                    }}
+                  />
+                </div>
+
+                {boeLoading ? (
+                  <p className="loading">Cargando normas del BOE...</p>
+                ) : boeActs.length === 0 ? (
+                  <p className="muted">
+                    No hay disposiciones del BOE que coincidan con estos filtros. Ejecuta{' '}
+                    <code>npm run worker -- ingest-boe --days=7</code> para ingerir los últimos días.
+                  </p>
+                ) : (
+                  <>
+                    <div className="commitment-list">
+                      {boeActs.map((act) => (
+                        <article key={act.id} className="commitment-card">
+                          <div className="item-meta">
+                            <code>{act.boeId}</code>
+                            <span className="muted">
+                              {new Date(act.publishedAt).toLocaleDateString('es-ES')}
+                            </span>
+                            {act.rank && <span className="badge ok">{act.rank}</span>}
+                            {act.sectionCode && (
+                              <span className="badge muted">Sec. {act.sectionCode}</span>
+                            )}
+                            {act.policyArea && (
+                              <span className="badge muted">
+                                {POLICY_AREA_LABELS[act.policyArea] ?? act.policyArea}
+                              </span>
+                            )}
+                            {!act.isRelevant && <span className="badge muted">Trámite / menor</span>}
+                          </div>
+
+                          <p className="item-summary">{act.title}</p>
+
+                          <div className="item-meta" style={{ marginBottom: 0 }}>
+                            {act.department && <span className="muted">{act.department}</span>}
+                            {act.epigraph && <span className="muted">· {act.epigraph}</span>}
+                            <a href={act.sourceUrl} target="_blank" rel="noreferrer">
+                              BOE oficial ↗
+                            </a>
+                            {act.pdfUrl && (
+                              <a href={act.pdfUrl} target="_blank" rel="noreferrer">
+                                PDF ↗
+                              </a>
+                            )}
+                          </div>
+
+                          {act.matches.length > 0 && (
+                            <div className="boe-matches">
+                              {act.matches.map((m) => (
+                                <div key={m.id} className="boe-match-row">
+                                  <span
+                                    className="swatch"
+                                    style={{ backgroundColor: m.partyColor, marginRight: 0 }}
+                                  />
+                                  <strong>{m.partyShortName}</strong>
+                                  <code>{m.code}</code>
+                                  <span
+                                    className={`badge ${m.reviewStatus === 'approved' ? 'ok' : m.reviewStatus === 'rejected' ? 'err' : 'warn'}`}
+                                  >
+                                    {RELATION_TYPE_LABELS[m.relationType] ?? m.relationType} (
+                                    {m.reviewStatus === 'approved'
+                                      ? 'validado'
+                                      : m.reviewStatus === 'rejected'
+                                        ? 'descartado'
+                                        : 'pendiente'}
+                                    )
+                                  </span>
+                                  <span>{m.summary}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+
+                    <div className="pager">
+                      <span className="muted">
+                        Mostrando {boeOffset + 1}–{Math.min(boeOffset + boeActs.length, boeTotal)} de{' '}
+                        {boeTotal.toLocaleString('es-ES')} disposiciones
+                      </span>
+                      <div className="btn-row" style={{ marginTop: 0 }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={boeOffset === 0}
+                          onClick={() => setBoeOffset((prev) => Math.max(0, prev - BOE_PAGE_SIZE))}
+                        >
+                          ← Anterior
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={boeOffset + boeActs.length >= boeTotal}
+                          onClick={() => setBoeOffset((prev) => prev + BOE_PAGE_SIZE)}
+                        >
+                          Siguiente →
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
             {tab === 'fuentes' && (
               <section className="card">
                 <div className="card-head">
@@ -1273,6 +1594,20 @@ export function App() {
                     <option value="edited">Editadas</option>
                     <option value="rejected">Rechazadas</option>
                     <option value="all">Todas</option>
+                  </select>
+
+                  <select
+                    className="select"
+                    aria-label="Filtrar cola por tipo de tarea"
+                    value={queueTaskType}
+                    onChange={(e) => {
+                      setQueueTaskType(e.target.value);
+                      setQueueOffset(0);
+                    }}
+                  >
+                    <option value="all">Todas las tareas</option>
+                    <option value="manifesto_extraction">Extracción de programas</option>
+                    <option value="commitment_match">Cruces BOE ↔ Compromisos</option>
                   </select>
 
                   <select

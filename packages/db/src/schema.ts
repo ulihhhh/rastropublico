@@ -150,7 +150,7 @@ export const organizations = pgTable(
   ],
 );
 
-// 6. Normas y disposiciones del BOE (base para Fase 1)
+// 6. Normas y disposiciones del BOE (Fase 1)
 export const legalActs = pgTable(
   'legal_acts',
   {
@@ -159,8 +159,15 @@ export const legalActs = pgTable(
     title: text('title').notNull(),
     department: text('department'),
     rank: text('rank'),
+    sectionCode: text('section_code'),
+    sectionName: text('section_name'),
+    epigraph: text('epigraph'),
+    policyArea: text('policy_area'),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     sourceUrl: text('source_url').notNull(),
+    pdfUrl: text('pdf_url'),
+    xmlUrl: text('xml_url'),
+    isRelevant: boolean('is_relevant').notNull().default(true),
     summary: text('summary'),
     reviewStatus: text('review_status').notNull().default('raw'), // raw | draft_ai | published
     rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}),
@@ -169,6 +176,36 @@ export const legalActs = pgTable(
   (t) => [
     uniqueIndex('legal_acts_boe_id_idx').on(t.boeId),
     index('legal_acts_published_idx').on(t.publishedAt),
+    index('legal_acts_section_idx').on(t.sectionCode),
+    index('legal_acts_area_idx').on(t.policyArea),
+  ],
+);
+
+// 6b. Cruces entre normas del BOE y compromisos electorales (Fase 1, human-in-the-loop)
+export const commitmentLegalMatches = pgTable(
+  'commitment_legal_matches',
+  {
+    id: serial('id').primaryKey(),
+    commitmentId: integer('commitment_id')
+      .notNull()
+      .references(() => manifestoCommitments.id, { onDelete: 'cascade' }),
+    legalActId: integer('legal_act_id')
+      .notNull()
+      .references(() => legalActs.id, { onDelete: 'cascade' }),
+    relationType: text('relation_type').notNull().default('related'), // enacts | advances | partial | contradicts | related
+    score: numeric('score', { precision: 4, scale: 3 }).notNull(),
+    rationale: text('rationale').notNull(),
+    matchSource: text('match_source').notNull().default('lexical'), // lexical | pgvector | ai | manual
+    reviewStatus: text('review_status').notNull().default('pending'), // pending | approved | rejected
+    reviewerNotes: text('reviewer_notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('commitment_legal_match_unique_idx').on(t.commitmentId, t.legalActId),
+    index('commitment_legal_match_commitment_idx').on(t.commitmentId),
+    index('commitment_legal_match_act_idx').on(t.legalActId),
+    index('commitment_legal_match_status_idx').on(t.reviewStatus),
   ],
 );
 
