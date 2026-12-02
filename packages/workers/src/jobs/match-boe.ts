@@ -12,6 +12,7 @@ import {
   type GovernmentTermRecord,
 } from '@rastropublico/db';
 import { and, desc, eq, gte, lte, type SQL } from 'drizzle-orm';
+import { cosineSimilarity } from './embed-records.js';
 
 const SPANISH_LEGAL_STOPWORDS = new Set([
   'para', 'como', 'sobre', 'entre', 'desde', 'hasta', 'contra', 'hacia', 'segun', 'tras',
@@ -63,6 +64,8 @@ export interface LegalActCandidate {
   policyArea: string | null;
   sourceUrl: string;
   publishedAt: Date;
+  embedding?: number[] | null;
+  embeddingModel?: string | null;
 }
 
 export interface CommitmentCandidate {
@@ -75,15 +78,40 @@ export interface CommitmentCandidate {
   summary: string;
   verbatimQuote: string;
   pageNumber: number | null;
+  embedding?: number[] | null;
+  embeddingModel?: string | null;
 }
 
 export interface CandidateMatchResult {
   commitmentId: number;
   score: number;
+  lexicalScore: number;
+  semanticScore: number | null;
+  matchSource: 'lexical' | 'pgvector';
   relationType: 'enacts' | 'advances' | 'related';
   matchedTerms: string[];
   rationale: string;
 }
+
+export type MatchBoeMode = 'hybrid' | 'lexical' | 'semantic';
+
+export interface HybridScoringParams {
+  semanticFloor?: number;
+  semanticCeiling?: number;
+  semanticStrongThreshold?: number;
+  semanticCrossAreaThreshold?: number;
+  lexicalWeight?: number;
+  semanticWeight?: number;
+}
+
+export const DEFAULT_HYBRID_SCORING: Required<HybridScoringParams> = {
+  semanticFloor: 0.35,
+  semanticCeiling: 0.65,
+  semanticStrongThreshold: 0.52,
+  semanticCrossAreaThreshold: 0.58,
+  lexicalWeight: 0.45,
+  semanticWeight: 0.55,
+};
 
 export function buildIdfMap(documentsTokens: string[][]): Map<string, number> {
   const df = new Map<string, number>();
@@ -121,6 +149,8 @@ export function findTopMatchesForAct(
   options: {
     minScore?: number;
     maxMatches?: number;
+    mode?: MatchBoeMode;
+    hybridParams?: HybridScoringParams;
     governmentTerms?: GovernmentTermRecord[];
     includeOpposition?: boolean;
     includeParliamentaryOpposition?: boolean;
@@ -128,9 +158,17 @@ export function findTopMatchesForAct(
 ): CandidateMatchResult[] {
   const minScore = options.minScore ?? 0.3;
   const maxMatches = options.maxMatches ?? 5;
+  const mode: MatchBoeMode = options.mode ?? 'hybrid';
+  const hp: Required<HybridScoringParams> = {
+    ...DEFAULT_HYBRID_SCORING,
+    ...(options.hybridParams ?? {}),
+  };
 
   const actTokens = new Set(tokenizeLegalText(`${act.epigraph ?? ''} ${act.title}`));
-  if (actTokens.size < 2) return [];
+  const hasActEmbedding =
+    Array.isArray(act.embedding) && act.embedding.length > 0 && Boolean(act.embeddingModel);
+
+  if (actTokens.size < 2 && !(mode !== 'lexical' && hasActEmbedding)) return [];
 
   let actNormSq = 0;
   for (const t of actTokens) {
@@ -138,13 +176,12 @@ export function findTopMatchesForAct(
     actNormSq += w * w;
   }
   const actNorm = Math.sqrt(actNormSq);
-  if (actNorm === 0) return [];
+  if (actNorm === 0 && !(mode !== 'lexical' && hasActEmbedding)) return [];
 
   const scored: CandidateMatchResult[] = [];
+  const semanticSpan = Math.max(0.05, hp.semanticCeiling - hp.semanticFloor);
 
   for (const c of commitments) {
-    if (c.normWeight === 0) continue;
-
     if (options.governmentTerms && options.governmentTerms.length > 0) {
       const eligibility = isPartyEligibleForBoeMatch({
         partySlug: c.partySlug,
@@ -157,19 +194,32 @@ export function findTopMatchesForAct(
       if (!eligibility.eligible) continue;
     }
 
-    let dot = 0;
+    const canUseSemantic =
+      mode !== 'lexical' &&
+      hasActEmbedding &&
+      Array.isArray(c.embedding) &&
+      c.embedding.length === act.embedding!.length &&
+      Boolean(c.embeddingModel) &&
+      c.embeddingModel === act.embeddingModel;
+
+    if (mode === 'semantic' && !canUseSemantic) continue;
+
+    let lexicalCosine = 0;
     const matchedTerms: string[] = [];
-    for (const t of actTokens) {
-      if (c.tokens.has(t)) {
-        const w = idf.get(t) ?? 2.5;
-        dot += w * w;
-        matchedTerms.push(t);
+    if (actNorm > 0 && c.normWeight > 0) {
+      let dot = 0;
+      for (const t of actTokens) {
+        if (c.tokens.has(t)) {
+          const w = idf.get(t) ?? 2.5;
+          dot += w * w;
+          matchedTerms.push(t);
+        }
+      }
+      if (dot > 0) {
+        lexicalCosine = dot / (actNorm * c.normWeight);
       }
     }
 
-    if (matchedTerms.length < 2) continue;
-
-    const cosine = dot / (actNorm * c.normWeight);
     const sameArea =
       Boolean(act.policyArea) &&
       act.policyArea !== 'otros' &&
@@ -180,10 +230,39 @@ export function findTopMatchesForAct(
         ? -0.06
         : 0;
 
-    // Require either strong lexical similarity or 3+ shared domain terms
-    if (!sameArea && matchedTerms.length < 3) continue;
+    const passesLexicalGate =
+      matchedTerms.length >= 2 && (sameArea || matchedTerms.length >= 3);
 
-    const finalScore = Math.max(0, Math.min(0.99, cosine + areaAdjustment));
+    const semanticRaw = canUseSemantic
+      ? Math.max(0, cosineSimilarity(act.embedding, c.embedding))
+      : null;
+    const semanticNorm =
+      semanticRaw !== null ? Math.max(0, Math.min(1, (semanticRaw - hp.semanticFloor) / semanticSpan)) : null;
+
+    const passesSemanticGate =
+      semanticRaw !== null &&
+      ((sameArea && semanticRaw >= hp.semanticStrongThreshold) ||
+        (matchedTerms.length >= 1 && semanticRaw >= hp.semanticStrongThreshold) ||
+        semanticRaw >= hp.semanticCrossAreaThreshold);
+
+    let finalScore: number;
+    let matchSource: 'lexical' | 'pgvector';
+
+    if (mode === 'semantic') {
+      if (!passesSemanticGate || semanticNorm === null) continue;
+      finalScore = Math.max(0, Math.min(0.99, semanticNorm + areaAdjustment));
+      matchSource = 'pgvector';
+    } else if (canUseSemantic && semanticNorm !== null) {
+      if (!passesLexicalGate && !passesSemanticGate) continue;
+      const combined = hp.lexicalWeight * lexicalCosine + hp.semanticWeight * semanticNorm;
+      finalScore = Math.max(0, Math.min(0.99, combined + areaAdjustment));
+      matchSource = 'pgvector';
+    } else {
+      if (!passesLexicalGate) continue;
+      finalScore = Math.max(0, Math.min(0.99, lexicalCosine + areaAdjustment));
+      matchSource = 'lexical';
+    }
+
     if (finalScore < minScore) continue;
 
     matchedTerms.sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0));
@@ -192,11 +271,19 @@ export function findTopMatchesForAct(
 
     const rationaleParts: string[] = [];
     if (sameArea) rationaleParts.push(`Área coincidente (${act.policyArea})`);
-    rationaleParts.push(`Términos clave: ${topTerms.join(', ')}`);
+    if (semanticRaw !== null) {
+      rationaleParts.push(`Similitud semántica: ${Math.round(semanticRaw * 100)} %`);
+    }
+    if (topTerms.length > 0) {
+      rationaleParts.push(`Términos clave: ${topTerms.join(', ')}`);
+    }
 
     scored.push({
       commitmentId: c.id,
       score: Math.round(finalScore * 1000) / 1000,
+      lexicalScore: Math.round(lexicalCosine * 1000) / 1000,
+      semanticScore: semanticRaw !== null ? Math.round(semanticRaw * 1000) / 1000 : null,
+      matchSource,
       relationType,
       matchedTerms: topTerms,
       rationale: rationaleParts.join(' · '),
@@ -215,6 +302,8 @@ export interface MatchBoeOptions {
   termSlug?: string;
   minScore?: number;
   maxPerAct?: number;
+  mode?: MatchBoeMode;
+  dryRun?: boolean;
   includeOpposition?: boolean;
   includeParliamentaryOpposition?: boolean;
 }
@@ -222,15 +311,20 @@ export interface MatchBoeOptions {
 export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> {
   const minScore = options.minScore ?? 0.3;
   const maxPerAct = options.maxPerAct ?? 5;
+  const mode: MatchBoeMode = options.mode ?? 'hybrid';
 
-  const [run] = await db
-    .insert(ingestionRuns)
-    .values({
-      jobName: 'match-boe',
-      sourceSlug: options.boeId ?? options.termSlug ?? 'tfidf-legal-v1',
-      status: 'running',
-    })
-    .returning({ id: ingestionRuns.id });
+  const run = options.dryRun
+    ? null
+    : (
+        await db
+          .insert(ingestionRuns)
+          .values({
+            jobName: 'match-boe',
+            sourceSlug: options.boeId ?? options.termSlug ?? `${mode}-v1`,
+            status: 'running',
+          })
+          .returning({ id: ingestionRuns.id })
+      )[0];
 
   let actsProcessed = 0;
   let matchesCreated = 0;
@@ -298,6 +392,8 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
           summary: manifestoCommitments.summary,
           verbatimQuote: manifestoCommitments.verbatimQuote,
           pageNumber: manifestoCommitments.pageNumber,
+          embedding: manifestoCommitments.embedding,
+          embeddingModel: manifestoCommitments.embeddingModel,
         })
         .from(manifestoCommitments)
         .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
@@ -331,8 +427,13 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
 
     const commitmentById = new Map(commitmentRows.map((c) => [c.id, c]));
 
+    const embeddedActsCount = acts.filter((a) => Array.isArray(a.embedding) && a.embedding.length > 0).length;
+    const embeddedCommitmentsCount = preparedCommitments.filter(
+      (c) => Array.isArray(c.embedding) && c.embedding.length > 0,
+    ).length;
+
     console.log(
-      `Cruzando ${acts.length} normas relevantes del BOE contra ${preparedCommitments.length} compromisos publicados (minScore=${minScore}, mandatos=${terms.length}, incluirOposicion=${Boolean(options.includeOpposition)})...`,
+      `Cruzando ${acts.length} normas relevantes del BOE (${embeddedActsCount} con embedding) contra ${preparedCommitments.length} compromisos publicados (${embeddedCommitmentsCount} con embedding) [modo=${mode}, minScore=${minScore}, mandatos=${terms.length}, incluirOposicion=${Boolean(options.includeOpposition)}]...`,
     );
 
     for (const act of acts) {
@@ -341,6 +442,7 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
       const candidates = findTopMatchesForAct(act, preparedCommitments, idf, {
         minScore,
         maxMatches: maxPerAct,
+        mode,
         governmentTerms: terms,
         includeOpposition: options.includeOpposition,
         includeParliamentaryOpposition: options.includeParliamentaryOpposition,
@@ -354,6 +456,14 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
         const c = commitmentById.get(cand.commitmentId);
         if (!c) continue;
 
+        if (options.dryRun) {
+          console.log(
+            `  [DRY-RUN] ${act.boeId} ↔ ${c.code} (${c.partyShortName}) score=${cand.score} (lex=${cand.lexicalScore}, sem=${cand.semanticScore ?? 'n/a'}) [${cand.matchSource}] :: ${act.title.slice(0, 75)}`,
+          );
+          matchesCreated += 1;
+          continue;
+        }
+
         await db.transaction(async (tx) => {
           const [insertedMatch] = await tx
             .insert(commitmentLegalMatches)
@@ -363,7 +473,7 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
               relationType: cand.relationType,
               score: cand.score.toFixed(3),
               rationale: cand.rationale,
-              matchSource: 'lexical',
+              matchSource: cand.matchSource,
               reviewStatus: 'pending',
             })
             .returning({ id: commitmentLegalMatches.id });
@@ -392,6 +502,9 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
               relationType: cand.relationType,
               rationale: cand.rationale,
               matchedTerms: cand.matchedTerms,
+              matchSource: cand.matchSource,
+              lexicalScore: cand.lexicalScore,
+              semanticScore: cand.semanticScore,
             },
             evidenceCitations: [
               {
@@ -400,8 +513,11 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
                 pdfUrl: act.pdfUrl,
               },
             ],
-            provider: 'deterministic',
-            model: 'tfidf-legal-v1',
+            provider: cand.matchSource === 'pgvector' ? 'pgvector' : 'deterministic',
+            model:
+              cand.matchSource === 'pgvector'
+                ? `hybrid+${act.embeddingModel ?? 'pgvector'}`
+                : 'tfidf-legal-v1',
             confidence: cand.score.toFixed(3),
             status: 'pending',
           });
@@ -411,30 +527,36 @@ export async function runMatchBoe(options: MatchBoeOptions = {}): Promise<void> 
       }
     }
 
-    await db
-      .update(ingestionRuns)
-      .set({
-        status: 'succeeded',
-        itemsProcessed: actsProcessed,
-        itemsCreated: matchesCreated,
-        finishedAt: new Date(),
-      })
-      .where(eq(ingestionRuns.id, run.id));
+    if (run) {
+      await db
+        .update(ingestionRuns)
+        .set({
+          status: 'succeeded',
+          itemsProcessed: actsProcessed,
+          itemsCreated: matchesCreated,
+          finishedAt: new Date(),
+        })
+        .where(eq(ingestionRuns.id, run.id));
+    }
 
     console.log(
-      `Cruce completado: ${actsProcessed} normas analizadas, ${matchesCreated} candidatos enviados a ai_review_queue.`,
+      options.dryRun
+        ? `Simulación (--dry-run) completada: ${actsProcessed} normas analizadas, ${matchesCreated} candidatos nuevos detectados.`
+        : `Cruce completado: ${actsProcessed} normas analizadas, ${matchesCreated} candidatos enviados a ai_review_queue.`,
     );
   } catch (err) {
-    await db
-      .update(ingestionRuns)
-      .set({
-        status: 'failed',
-        itemsProcessed: actsProcessed,
-        itemsCreated: matchesCreated,
-        errorMessage: err instanceof Error ? err.message : String(err),
-        finishedAt: new Date(),
-      })
-      .where(eq(ingestionRuns.id, run.id));
+    if (run) {
+      await db
+        .update(ingestionRuns)
+        .set({
+          status: 'failed',
+          itemsProcessed: actsProcessed,
+          itemsCreated: matchesCreated,
+          errorMessage: err instanceof Error ? err.message : String(err),
+          finishedAt: new Date(),
+        })
+        .where(eq(ingestionRuns.id, run.id));
+    }
     throw err;
   }
 }

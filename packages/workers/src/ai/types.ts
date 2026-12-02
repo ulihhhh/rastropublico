@@ -7,6 +7,7 @@ export interface AIConfig {
   baseUrl: string;
   model: string;
   embeddingModel: string;
+  embeddingDimensions?: number;
   apiKey?: string;
   think?: boolean;
   temperature?: number;
@@ -17,10 +18,12 @@ export interface AIProvider {
   readonly kind: AIProviderKind;
   readonly model: string;
   readonly embeddingModel: string;
+  readonly embeddingDimensions: number;
   generateStructured<T>(input: {
     system: string;
     prompt: string;
     schema: ZodType<T, ZodTypeDef, unknown>;
   }): Promise<T>;
   embed(text: string): Promise<number[]>;
+  embedBatch(texts: string[]): Promise<number[][]>;
 }

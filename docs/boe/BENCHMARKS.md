@@ -100,3 +100,30 @@ Y para re-ejecutar el benchmark tras cualquier cambio de prompt o nuevo modelo:
 ```bash
 npm run worker -- benchmark-boe --provider=ollama --model=gemma4:12b --no-think --temperature=0.1 --unload --out=docs/boe/benchmarks/<nombre>.json
 ```
+
+---
+
+## 6. Benchmarks de modelos de embeddings (`pgvector` 768 dims)
+
+**Herramienta reproducible:** `npm run worker -- benchmark-embeddings` (solo lectura BD).  
+**Evaluación en dos tareas sobre 515 textos reales** (17 normas BOE del baseline + 498 compromisos, incluidos los 486 publicados del PSOE):
+- **Task A (separación en pares del baseline):** ROC-AUC y mejor F1 de la similitud coseno en los 23 pares completos y en el tramo real de Gobierno activo (PSOE, `n=10`).
+- **Task B (retrieval sobre los 486 compromisos publicados del PSOE):** posición (`Recall@1/3/5/10` y `MRR`) de cada compromiso aprobado al ordenar los 486 compromisos para cada una de las 5 normas aprobadas del PSOE (`#2, #3, #4, #14, #18`).
+
+| Modelo de embeddings (768 dims) | Peso en disco | Velocidad (515 textos) | Task A — 23 pares (ROC-AUC / gap) | Task A — Gobierno activo PSOE `n=10` | Task B — Retrieval 486 PSOE (Semántico / Híbrido) | Informe JSON |
+| :--- | ---: | :--- | :--- | :--- | :--- | :--- |
+| **`embeddinggemma`** *(768 nativas, Recomendado)* | **621 MB** | **9,0 s (`57,2 items/s`, 16,8× más rápido)** | **0,6373** (`0,521` vs `0,487`, gap `0,034`) | **ROC-AUC 0,92 · bestF1 0,909 @ `0,486`** | Sem: `R@1=0,80 · R@3=1,00 · MRR=0,90` · Híb: **`R@1=1,00 · MRR=1,00`** | [`2026-12-02-embed-embeddinggemma.json`](./benchmarks/2026-12-02-embed-embeddinggemma.json) |
+| **`qwen3-embedding:4b`** *(Matryoshka 768)* | 2,5 GB | 158,3 s (`3,25 items/s`) | 0,5882 (`0,615` vs `0,588`, gap `0,027`) | ROC-AUC 0,72 · bestF1 0,800 @ `0,594` | Sem: **`R@1=1,00 · MRR=1,00`** · Híb: **`R@1=1,00 · MRR=1,00`** | [`2026-12-02-embed-qwen3-4b.json`](./benchmarks/2026-12-02-embed-qwen3-4b.json) |
+
+### Hallazgos y calibración aplicada en `match-boe.ts`
+
+1. **Ganador empírico: `embeddinggemma` (768 dims nativas).** Supera a `qwen3-embedding:4b` en separación discriminativa (`ROC-AUC 0,92` vs `0,72` en Gobierno activo), ocupa 4× menos RAM (ideal para `OLLAMA_MAX_LOADED_MODELS=1` en 18 GB) y es **16,8× más rápido**: poblar los **2.946 registros reales** de PostgreSQL (`2.772` compromisos publicados + `174` normas sustantivas del BOE) llevó solo **70,2 s (`42,0 items/s`)**.
+2. **Calibración del rango coseno (`DEFAULT_HYBRID_SCORING`):** en `embeddinggemma`, los positivos reales se sitúan en `[0,486 .. 0,573]` y los negativos en `~0,427–0,456`. Con `semanticFloor=0.35`, `semanticCeiling=0.65`, `semanticStrongThreshold=0.52`, `semanticCrossAreaThreshold=0.58` y fusión `0.45 * léxico + 0.55 * semántico + ajuste de área`, las 5 normas aprobadas del PSOE quedan todas en **puesto #1** con puntuaciones híbridas de `0,478` a `0,731`.
+3. **Nuevos cruces reales descubiertos en `--dry-run` (`min-score=0.45`) que TF-IDF no veía:** el motor híbrido detectó **44 candidatos nuevos** sobre las 174 normas sustantivas (sin tocar aún la cola de revisión), incluyendo cruces de muy alta señal semántica con poco solapamiento léxico como `BOE-A-2026-24295 ↔ PSOE-29N-0028` (`sem=0,732`, `score=0,724`), `BOE-A-2026-24297 ↔ PSOE-29N-0213` (`sem=0,589`, `score=0,609`) y `BOE-A-2026-24121 ↔ PSOE-29N-0310` (`sem=0,588`, `score=0,600`).
+
+Comandos de referencia para embeddings y cruce híbrido:
+```bash
+npm run worker -- embed-records --provider=ollama --model=embeddinggemma --dimensions=768 --batch-size=32 --unload
+npm run worker -- match-boe --mode=hybrid --min-score=0.45 --dry-run
+```
+

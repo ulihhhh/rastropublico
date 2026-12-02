@@ -132,6 +132,7 @@ export const manifestoCommitments = pgTable(
       .$type<{ matchedPage: number | null; similarity: number; checkedAt: string; note?: string } | null>()
       .default(null),
     embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -192,6 +193,8 @@ export const legalActs = pgTable(
     xmlFetchedAt: timestamp('xml_fetched_at', { withTimezone: true }),
     isRelevant: boolean('is_relevant').notNull().default(true),
     summary: text('summary'),
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
     reviewStatus: text('review_status').notNull().default('raw'), // raw | draft_ai | published
     rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

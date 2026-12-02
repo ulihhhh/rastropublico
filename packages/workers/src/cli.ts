@@ -4,10 +4,12 @@ import { pool } from '@rastropublico/db';
 import type { AIProviderKind } from './ai/index.js';
 import { runArchiveManifestos } from './jobs/archive-manifestos.js';
 import { runBenchmarkBoe } from './jobs/benchmark-boe.js';
+import { runBenchmarkEmbeddings } from './jobs/benchmark-embeddings.js';
+import { runEmbedRecords } from './jobs/embed-records.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
-import { runMatchBoe } from './jobs/match-boe.js';
+import { runMatchBoe, type MatchBoeMode } from './jobs/match-boe.js';
 import { runScoreCommitments } from './jobs/score-commitments.js';
 import { runImportBoeAnalysis, runVerifyBoeQuotes } from './jobs/verify-boe-quotes.js';
 import { runVerifyQuotes } from './jobs/verify-quotes.js';
@@ -100,6 +102,9 @@ async function main() {
         .find((a) => a.startsWith('--max-per-act='))
         ?.slice('--max-per-act='.length)
         .trim();
+      const modeRaw = args.find((a) => a.startsWith('--mode='))?.slice('--mode='.length).trim() as
+        | MatchBoeMode
+        | undefined;
       await runMatchBoe({
         boeId,
         from,
@@ -108,6 +113,8 @@ async function main() {
         days: daysRaw ? Number(daysRaw) : undefined,
         minScore: minScoreRaw ? Number(minScoreRaw) : undefined,
         maxPerAct: maxPerActRaw ? Number(maxPerActRaw) : undefined,
+        mode: modeRaw,
+        dryRun: args.includes('--dry-run'),
         includeOpposition: args.includes('--include-opposition'),
         includeParliamentaryOpposition: args.includes('--include-parliamentary-opposition'),
       });
@@ -231,6 +238,85 @@ async function main() {
       });
       break;
     }
+    case 'embed-records': {
+      const target = args.find((a) => a.startsWith('--target='))?.slice('--target='.length).trim() as
+        | 'all'
+        | 'commitments'
+        | 'boe'
+        | undefined;
+      const partySlug = args.find((a) => a.startsWith('--party='))?.slice('--party='.length).trim();
+      const batchRaw = args
+        .find((a) => a.startsWith('--batch-size='))
+        ?.slice('--batch-size='.length)
+        .trim();
+      const provider = args
+        .find((a) => a.startsWith('--provider='))
+        ?.slice('--provider='.length)
+        .trim() as AIProviderKind | undefined;
+      const embeddingModel =
+        args.find((a) => a.startsWith('--embedding-model='))?.slice('--embedding-model='.length).trim() ??
+        args.find((a) => a.startsWith('--model='))?.slice('--model='.length).trim();
+      const baseUrl = args
+        .find((a) => a.startsWith('--base-url='))
+        ?.slice('--base-url='.length)
+        .trim();
+      const dimsRaw = args
+        .find((a) => a.startsWith('--dimensions='))
+        ?.slice('--dimensions='.length)
+        .trim();
+
+      await runEmbedRecords({
+        target,
+        allBoe: args.includes('--all-boe'),
+        partySlug,
+        batchSize: batchRaw ? Number(batchRaw) : undefined,
+        force: args.includes('--force'),
+        provider,
+        embeddingModel,
+        baseUrl,
+        dimensions: dimsRaw ? Number(dimsRaw) : undefined,
+        unloadAfter: args.includes('--unload'),
+      });
+      break;
+    }
+    case 'benchmark-embeddings': {
+      const baselinePath = args
+        .find((a) => a.startsWith('--baseline='))
+        ?.slice('--baseline='.length)
+        .trim();
+      const outPath = args.find((a) => a.startsWith('--out='))?.slice('--out='.length).trim();
+      const provider = args
+        .find((a) => a.startsWith('--provider='))
+        ?.slice('--provider='.length)
+        .trim() as AIProviderKind | undefined;
+      const embeddingModel =
+        args.find((a) => a.startsWith('--embedding-model='))?.slice('--embedding-model='.length).trim() ??
+        args.find((a) => a.startsWith('--model='))?.slice('--model='.length).trim();
+      const baseUrl = args
+        .find((a) => a.startsWith('--base-url='))
+        ?.slice('--base-url='.length)
+        .trim();
+      const dimsRaw = args
+        .find((a) => a.startsWith('--dimensions='))
+        ?.slice('--dimensions='.length)
+        .trim();
+      const batchRaw = args
+        .find((a) => a.startsWith('--batch-size='))
+        ?.slice('--batch-size='.length)
+        .trim();
+
+      await runBenchmarkEmbeddings({
+        baselinePath,
+        outPath,
+        provider,
+        embeddingModel,
+        baseUrl,
+        dimensions: dimsRaw ? Number(dimsRaw) : undefined,
+        batchSize: batchRaw ? Number(batchRaw) : undefined,
+        unloadAfter: args.includes('--unload'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0 y Fase 1):');
@@ -253,7 +339,13 @@ async function main() {
         '  ingest-boe           Ingiere sumarios oficiales del BOE ([--date=YYYY-MM-DD | --days=7 | --from=... --to=...] [--sections=1,3])',
       );
       console.log(
-        '  match-boe            Cruza normas relevantes del BOE con compromisos publicados ([--days=14] [--min-score=0.30])',
+        '  match-boe            Cruza normas relevantes del BOE con compromisos publicados ([--mode=hybrid|lexical|semantic] [--days=14] [--min-score=0.30])',
+      );
+      console.log(
+        '  embed-records        Genera embeddings pgvector 768 dims por lotes ([--target=all|commitments|boe] [--model=embeddinggemma|qwen3-embedding:4b] [--unload])',
+      );
+      console.log(
+        '  benchmark-embeddings Compara modelos de embeddings (separación en baseline-v1 + retrieval PSOE) sin modificar BD',
       );
       console.log(
         '  verify-boe-quotes    Verifica citas literales en el XML oficial del BOE (Nivel 1 determinista + Nivel 2 --use-llm agnóstico)',

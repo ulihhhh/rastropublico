@@ -1,0 +1,458 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-02T11:02:51.025Z",
+  "baselinePath": "docs/boe/baseline-v1.json",
+  "config": {
+    "provider": "ollama",
+    "embeddingModel": "qwen3-embedding:4b",
+    "embeddingDimensions": 768,
+    "modelTag": "ollama:qwen3-embedding:4b:768",
+    "batchSize": 32
+  },
+  "throughput": {
+    "totalItems": 515,
+    "actsCount": 17,
+    "commitmentsCount": 498,
+    "actsMs": 7379,
+    "commitmentsMs": 150942,
+    "totalMs": 158321,
+    "itemsPerSec": 3.2529
+  },
+  "taskA_pairwiseSeparation": {
+    "all23": {
+      "rocAuc": 0.5882,
+      "meanPos": 0.6145,
+      "minPos": 0.5417,
+      "maxPos": 0.6665,
+      "meanNeg": 0.5878,
+      "minNeg": 0.4507,
+      "maxNeg": 0.7139,
+      "separationGap": 0.0267,
+      "bestThreshold": {
+        "threshold": 0.5938,
+        "precision": 0.4167,
+        "recall": 0.8333,
+        "f1": 0.5556
+      }
+    },
+    "governingPartySlice10": {
+      "rocAuc": 0.72,
+      "meanPos": 0.6142,
+      "meanNeg": 0.5419,
+      "bestThreshold": {
+        "threshold": 0.5938,
+        "precision": 0.8,
+        "recall": 0.8,
+        "f1": 0.8
+      }
+    }
+  },
+  "taskB_psoeRetrieval": {
+    "corpusSize": 486,
+    "lexicalOnly": {
+      "queries": 5,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "recallAt10": 1,
+      "mrr": 1,
+      "ranks": [
+        {
+          "boeId": "BOE-A-2026-25027",
+          "expectedCommitmentCode": "PSOE-29N-0252",
+          "rank": 1,
+          "score": 0.361
+        },
+        {
+          "boeId": "BOE-A-2026-24919",
+          "expectedCommitmentCode": "PSOE-29N-0175",
+          "rank": 1,
+          "score": 0.389
+        },
+        {
+          "boeId": "BOE-A-2026-24916",
+          "expectedCommitmentCode": "PSOE-29N-0182",
+          "rank": 1,
+          "score": 0.395
+        },
+        {
+          "boeId": "BOE-A-2026-24296",
+          "expectedCommitmentCode": "PSOE-29N-0207",
+          "rank": 1,
+          "score": 0.403
+        },
+        {
+          "boeId": "BOE-A-2026-24263",
+          "expectedCommitmentCode": "PSOE-29N-0256",
+          "rank": 1,
+          "score": 0.682
+        }
+      ]
+    },
+    "semanticOnly": {
+      "queries": 5,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "recallAt10": 1,
+      "mrr": 1,
+      "ranks": [
+        {
+          "boeId": "BOE-A-2026-25027",
+          "expectedCommitmentCode": "PSOE-29N-0252",
+          "rank": 1,
+          "score": 0.5417
+        },
+        {
+          "boeId": "BOE-A-2026-24919",
+          "expectedCommitmentCode": "PSOE-29N-0175",
+          "rank": 1,
+          "score": 0.5938
+        },
+        {
+          "boeId": "BOE-A-2026-24916",
+          "expectedCommitmentCode": "PSOE-29N-0182",
+          "rank": 1,
+          "score": 0.6067
+        },
+        {
+          "boeId": "BOE-A-2026-24296",
+          "expectedCommitmentCode": "PSOE-29N-0207",
+          "rank": 1,
+          "score": 0.6665
+        },
+        {
+          "boeId": "BOE-A-2026-24263",
+          "expectedCommitmentCode": "PSOE-29N-0256",
+          "rank": 1,
+          "score": 0.6621
+        }
+      ]
+    },
+    "hybrid": {
+      "queries": 5,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "recallAt5": 1,
+      "recallAt10": 1,
+      "mrr": 1,
+      "ranks": [
+        {
+          "boeId": "BOE-A-2026-25027",
+          "expectedCommitmentCode": "PSOE-29N-0252",
+          "rank": 1,
+          "score": 0.344
+        },
+        {
+          "boeId": "BOE-A-2026-24919",
+          "expectedCommitmentCode": "PSOE-29N-0175",
+          "rank": 1,
+          "score": 0.406
+        },
+        {
+          "boeId": "BOE-A-2026-24916",
+          "expectedCommitmentCode": "PSOE-29N-0182",
+          "rank": 1,
+          "score": 0.421
+        },
+        {
+          "boeId": "BOE-A-2026-24296",
+          "expectedCommitmentCode": "PSOE-29N-0207",
+          "rank": 1,
+          "score": 0.382
+        },
+        {
+          "boeId": "BOE-A-2026-24263",
+          "expectedCommitmentCode": "PSOE-29N-0256",
+          "rank": 1,
+          "score": 0.602
+        }
+      ]
+    },
+    "hybridScoringParams": {
+      "semanticFloor": 0.42,
+      "semanticStrongThreshold": 0.62,
+      "semanticCrossAreaThreshold": 0.72,
+      "lexicalWeight": 0.45,
+      "semanticWeight": 0.55
+    }
+  },
+  "pairwiseCases": [
+    {
+      "matchId": 1,
+      "boeId": "BOE-A-2026-25031",
+      "commitmentCode": "PSOE-29N-0375",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "wrong_jurisdiction",
+      "semanticSimilarity": 0.4864,
+      "lexicalScoreInDb": 0.484
+    },
+    {
+      "matchId": 2,
+      "boeId": "BOE-A-2026-25027",
+      "commitmentCode": "PSOE-29N-0252",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "rejectionCategory": null,
+      "semanticSimilarity": 0.5417,
+      "lexicalScoreInDb": 0.353
+    },
+    {
+      "matchId": 3,
+      "boeId": "BOE-A-2026-24919",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "rejectionCategory": null,
+      "semanticSimilarity": 0.5938,
+      "lexicalScoreInDb": 0.406
+    },
+    {
+      "matchId": 4,
+      "boeId": "BOE-A-2026-24916",
+      "commitmentCode": "PSOE-29N-0182",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "rejectionCategory": null,
+      "semanticSimilarity": 0.6067,
+      "lexicalScoreInDb": 0.379
+    },
+    {
+      "matchId": 5,
+      "boeId": "BOE-A-2026-24979",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.7139,
+      "lexicalScoreInDb": 0.41
+    },
+    {
+      "matchId": 6,
+      "boeId": "BOE-A-2026-24978",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "lexical_false_positive",
+      "semanticSimilarity": 0.6587,
+      "lexicalScoreInDb": 0.359
+    },
+    {
+      "matchId": 7,
+      "boeId": "BOE-A-2026-24928",
+      "commitmentCode": "JUNTS-29N-0611",
+      "partySlug": "junts",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.4596,
+      "lexicalScoreInDb": 0.382
+    },
+    {
+      "matchId": 8,
+      "boeId": "BOE-A-2026-24926",
+      "commitmentCode": "CC-29N-0060",
+      "partySlug": "cc",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.5643,
+      "lexicalScoreInDb": 0.365
+    },
+    {
+      "matchId": 9,
+      "boeId": "BOE-A-2026-24809",
+      "commitmentCode": "PP-29N-0313",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.6162,
+      "lexicalScoreInDb": 0.399
+    },
+    {
+      "matchId": 10,
+      "boeId": "BOE-A-2026-24685",
+      "commitmentCode": "PP-29N-0025",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "scope_mismatch",
+      "semanticSimilarity": 0.6732,
+      "lexicalScoreInDb": 0.366
+    },
+    {
+      "matchId": 11,
+      "boeId": "BOE-A-2026-24573",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "lexical_false_positive",
+      "semanticSimilarity": 0.5477,
+      "lexicalScoreInDb": 0.452
+    },
+    {
+      "matchId": 12,
+      "boeId": "BOE-A-2026-24317",
+      "commitmentCode": "PSOE-29N-0307",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "wrong_jurisdiction",
+      "semanticSimilarity": 0.5514,
+      "lexicalScoreInDb": 0.369
+    },
+    {
+      "matchId": 13,
+      "boeId": "BOE-A-2026-24298",
+      "commitmentCode": "PSOE-29N-0463",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "scope_mismatch",
+      "semanticSimilarity": 0.6735,
+      "lexicalScoreInDb": 0.365
+    },
+    {
+      "matchId": 14,
+      "boeId": "BOE-A-2026-24296",
+      "commitmentCode": "PSOE-29N-0207",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "rejectionCategory": null,
+      "semanticSimilarity": 0.6665,
+      "lexicalScoreInDb": 0.366
+    },
+    {
+      "matchId": 15,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0855",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.6424,
+      "lexicalScoreInDb": 0.434
+    },
+    {
+      "matchId": 16,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0861",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "scope_mismatch",
+      "semanticSimilarity": 0.5642,
+      "lexicalScoreInDb": 0.424
+    },
+    {
+      "matchId": 17,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0019",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.5558,
+      "lexicalScoreInDb": 0.405
+    },
+    {
+      "matchId": 18,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0256",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "rejectionCategory": null,
+      "semanticSimilarity": 0.6621,
+      "lexicalScoreInDb": 0.703
+    },
+    {
+      "matchId": 19,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0258",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "scope_mismatch",
+      "semanticSimilarity": 0.4507,
+      "lexicalScoreInDb": 0.452
+    },
+    {
+      "matchId": 20,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "FRENTEAMPLIO-29N-0506",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.5902,
+      "lexicalScoreInDb": 0.445
+    },
+    {
+      "matchId": 21,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0004",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.6989,
+      "lexicalScoreInDb": 0.615
+    },
+    {
+      "matchId": 22,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0362",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "party_not_in_government",
+      "semanticSimilarity": 0.6502,
+      "lexicalScoreInDb": 0.496
+    },
+    {
+      "matchId": 23,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0662",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "rejectionCategory": "lexical_false_positive",
+      "semanticSimilarity": 0.5121,
+      "lexicalScoreInDb": 0.403
+    }
+  ]
+}

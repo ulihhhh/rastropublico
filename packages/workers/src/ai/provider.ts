@@ -1,6 +1,27 @@
 import type { ZodType, ZodTypeDef } from 'zod';
 import type { AIConfig, AIProvider, AIProviderKind } from './types.js';
 
+export const DEFAULT_EMBEDDING_DIMENSIONS = 768;
+
+export function normalizeEmbeddingVector(raw: number[], targetDims: number): number[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error('Vector de embedding vacío');
+  }
+  if (raw.length < targetDims) {
+    throw new Error(
+      `Dimensión de embedding insuficiente: recibidas ${raw.length}, esperadas ${targetDims}`,
+    );
+  }
+  const sliced = raw.length === targetDims ? raw : raw.slice(0, targetDims);
+  let normSq = 0;
+  for (let i = 0; i < sliced.length; i += 1) {
+    normSq += sliced[i] * sliced[i];
+  }
+  const norm = Math.sqrt(normSq);
+  if (norm === 0) return sliced;
+  return sliced.map((v) => v / norm);
+}
+
 function stripJsonFences(raw: string): string {
   const trimmed = raw.trim();
   const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
@@ -22,6 +43,7 @@ class OllamaProvider implements AIProvider {
   readonly kind: AIProviderKind = 'ollama';
   readonly model: string;
   readonly embeddingModel: string;
+  readonly embeddingDimensions: number;
   private readonly baseUrl: string;
   private readonly think?: boolean;
   private readonly temperature: number;
@@ -31,6 +53,7 @@ class OllamaProvider implements AIProvider {
     this.baseUrl = cfg.baseUrl.replace(/\/$/, '');
     this.model = cfg.model;
     this.embeddingModel = cfg.embeddingModel;
+    this.embeddingDimensions = cfg.embeddingDimensions ?? DEFAULT_EMBEDDING_DIMENSIONS;
     this.think = cfg.think;
     this.temperature = cfg.temperature ?? 0.1;
     this.presencePenalty = cfg.presencePenalty;
@@ -68,23 +91,32 @@ class OllamaProvider implements AIProvider {
     return input.schema.parse(parsed);
   }
 
-  async embed(text: string): Promise<number[]> {
+  async embedBatch(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) return [];
     const res = await fetch(`${this.baseUrl}/api/embed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: this.embeddingModel,
-        input: text,
+        input: texts,
+        dimensions: this.embeddingDimensions,
       }),
     });
     if (!res.ok) {
       throw new Error(`Ollama embed error (${res.status}): ${await res.text()}`);
     }
     const data = (await res.json()) as { embeddings?: number[][] };
-    if (!data.embeddings?.[0]) {
-      throw new Error('Ollama did not return an embedding vector');
+    if (!data.embeddings || data.embeddings.length !== texts.length) {
+      throw new Error(
+        `Ollama devolvió ${data.embeddings?.length ?? 0} embeddings para ${texts.length} textos`,
+      );
     }
-    return data.embeddings[0];
+    return data.embeddings.map((vec) => normalizeEmbeddingVector(vec, this.embeddingDimensions));
+  }
+
+  async embed(text: string): Promise<number[]> {
+    const [vec] = await this.embedBatch([text]);
+    return vec;
   }
 }
 
@@ -92,6 +124,7 @@ class OpenAICompatibleProvider implements AIProvider {
   readonly kind: AIProviderKind = 'openai-compatible';
   readonly model: string;
   readonly embeddingModel: string;
+  readonly embeddingDimensions: number;
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly think?: boolean;
@@ -102,6 +135,7 @@ class OpenAICompatibleProvider implements AIProvider {
     this.baseUrl = cfg.baseUrl.replace(/\/$/, '');
     this.model = cfg.model;
     this.embeddingModel = cfg.embeddingModel;
+    this.embeddingDimensions = cfg.embeddingDimensions ?? DEFAULT_EMBEDDING_DIMENSIONS;
     this.apiKey = cfg.apiKey ?? '';
     this.think = cfg.think;
     this.temperature = cfg.temperature ?? 0.1;
@@ -147,7 +181,8 @@ class OpenAICompatibleProvider implements AIProvider {
     return input.schema.parse(JSON.parse(stripJsonFences(content)));
   }
 
-  async embed(text: string): Promise<number[]> {
+  async embedBatch(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) return [];
     const res = await fetch(`${this.baseUrl}/embeddings`, {
       method: 'POST',
       headers: {
@@ -156,17 +191,32 @@ class OpenAICompatibleProvider implements AIProvider {
       },
       body: JSON.stringify({
         model: this.embeddingModel,
-        input: text,
+        input: texts,
+        dimensions: this.embeddingDimensions,
       }),
     });
     if (!res.ok) {
       throw new Error(`OpenAI-compatible embed error (${res.status}): ${await res.text()}`);
     }
-    const data = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
-    if (!data.data?.[0]?.embedding) {
-      throw new Error('Embedding endpoint returned no vector');
+    const data = (await res.json()) as {
+      data?: Array<{ index?: number; embedding?: number[] }>;
+    };
+    const items = data.data ?? [];
+    if (items.length !== texts.length) {
+      throw new Error(
+        `Endpoint de embeddings devolvió ${items.length} vectores para ${texts.length} textos`,
+      );
     }
-    return data.data[0].embedding;
+    const sorted = [...items].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    return sorted.map((item) => {
+      if (!item.embedding) throw new Error('Embedding endpoint returned empty item');
+      return normalizeEmbeddingVector(item.embedding, this.embeddingDimensions);
+    });
+  }
+
+  async embed(text: string): Promise<number[]> {
+    const [vec] = await this.embedBatch([text]);
+    return vec;
   }
 }
 
@@ -174,6 +224,7 @@ class GeminiProvider implements AIProvider {
   readonly kind: AIProviderKind = 'gemini';
   readonly model: string;
   readonly embeddingModel: string;
+  readonly embeddingDimensions: number;
   private readonly apiKey: string;
   private readonly temperature: number;
 
@@ -184,6 +235,7 @@ class GeminiProvider implements AIProvider {
     this.apiKey = cfg.apiKey;
     this.model = cfg.model;
     this.embeddingModel = cfg.embeddingModel;
+    this.embeddingDimensions = cfg.embeddingDimensions ?? DEFAULT_EMBEDDING_DIMENSIONS;
     this.temperature = cfg.temperature ?? 0.1;
   }
 
@@ -222,7 +274,7 @@ class GeminiProvider implements AIProvider {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         content: { parts: [{ text }] },
-        outputDimensionality: 768,
+        outputDimensionality: this.embeddingDimensions,
       }),
     });
     if (!res.ok) {
@@ -232,7 +284,15 @@ class GeminiProvider implements AIProvider {
     if (!data.embedding?.values) {
       throw new Error('Gemini did not return an embedding vector');
     }
-    return data.embedding.values;
+    return normalizeEmbeddingVector(data.embedding.values, this.embeddingDimensions);
+  }
+
+  async embedBatch(texts: string[]): Promise<number[][]> {
+    const out: number[][] = [];
+    for (const t of texts) {
+      out.push(await this.embed(t));
+    }
+    return out;
   }
 }
 
@@ -264,11 +324,15 @@ export function createAIProvider(overrides?: Partial<AIConfig>): AIProvider {
     model:
       overrides?.model ??
       process.env.AI_MODEL ??
-      (provider === 'gemini' ? 'gemini-2.5-flash' : 'qwen3.5:9b'),
+      (provider === 'gemini' ? 'gemini-2.5-flash' : 'gemma4:12b'),
     embeddingModel:
       overrides?.embeddingModel ??
       process.env.AI_EMBEDDING_MODEL ??
-      (provider === 'gemini' ? 'text-embedding-004' : 'nomic-embed-text'),
+      (provider === 'gemini' ? 'text-embedding-004' : 'embeddinggemma'),
+    embeddingDimensions:
+      overrides?.embeddingDimensions ??
+      parseOptionalNum(process.env.AI_EMBEDDING_DIMENSIONS) ??
+      DEFAULT_EMBEDDING_DIMENSIONS,
     apiKey: overrides?.apiKey ?? process.env.AI_API_KEY,
     think: overrides?.think ?? parseOptionalBool(process.env.AI_THINK),
     temperature: overrides?.temperature ?? parseOptionalNum(process.env.AI_TEMPERATURE),
