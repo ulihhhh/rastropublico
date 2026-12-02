@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  BoeLlmAnalysisSchema,
   decodeXmlEntities,
   findBestBoeQuoteDeterministically,
   normalizeBoeText,
@@ -142,4 +143,31 @@ test('findBestBoeQuoteDeterministically finds clear verbatim operative article a
 
 test('normalizeBoeText strips diacritics, hyphenation and non-breaking spaces', () => {
   assert.equal(normalizeBoeText('transi-\nción\u00A0energética'), 'transicion energetica');
+});
+
+test('BoeLlmAnalysisSchema truncates verbose rationale/article and normalizes missing or percentage confidence', () => {
+  const parsed = BoeLlmAnalysisSchema.parse({
+    isValidMatch: false,
+    relationType: 'unknown_value',
+    boeArticle: 'A'.repeat(220),
+    boeQuote: '   ',
+    rationale: 'Explicación larga '.repeat(60),
+  });
+
+  assert.equal(parsed.isValidMatch, false);
+  assert.equal(parsed.relationType, 'related');
+  assert.ok(parsed.boeArticle && parsed.boeArticle.length <= 160 && parsed.boeArticle.endsWith('...'));
+  assert.equal(parsed.boeQuote, null);
+  assert.ok(parsed.rationale.length <= 600 && parsed.rationale.endsWith('...'));
+  assert.equal(parsed.confidence, 0.5);
+
+  const pct = BoeLlmAnalysisSchema.parse({
+    isValidMatch: true,
+    relationType: 'advances',
+    boeArticle: 'Artículo 1',
+    boeQuote: 'Texto exacto del artículo.',
+    rationale: 'Coincide parcialmente con el compromiso.',
+    confidence: 87,
+  });
+  assert.equal(pct.confidence, 0.87);
 });

@@ -3,6 +3,7 @@ import { config } from 'dotenv';
 import { pool } from '@rastropublico/db';
 import type { AIProviderKind } from './ai/index.js';
 import { runArchiveManifestos } from './jobs/archive-manifestos.js';
+import { runBenchmarkBoe } from './jobs/benchmark-boe.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
@@ -185,6 +186,51 @@ async function main() {
       });
       break;
     }
+    case 'benchmark-boe': {
+      const baselinePath = args
+        .find((a) => a.startsWith('--baseline='))
+        ?.slice('--baseline='.length)
+        .trim();
+      const outPath = args.find((a) => a.startsWith('--out='))?.slice('--out='.length).trim();
+      const provider = args
+        .find((a) => a.startsWith('--provider='))
+        ?.slice('--provider='.length)
+        .trim() as AIProviderKind | undefined;
+      const model = args.find((a) => a.startsWith('--model='))?.slice('--model='.length).trim();
+      const baseUrl = args
+        .find((a) => a.startsWith('--base-url='))
+        ?.slice('--base-url='.length)
+        .trim();
+      const temperatureRaw = args
+        .find((a) => a.startsWith('--temperature='))
+        ?.slice('--temperature='.length)
+        .trim();
+      const presencePenaltyRaw = args
+        .find((a) => a.startsWith('--presence-penalty='))
+        ?.slice('--presence-penalty='.length)
+        .trim();
+      const limitRaw = args.find((a) => a.startsWith('--limit='))?.slice('--limit='.length).trim();
+      const think = args.includes('--think')
+        ? true
+        : args.includes('--no-think')
+          ? false
+          : undefined;
+
+      await runBenchmarkBoe({
+        baselinePath,
+        outPath,
+        deterministicOnly: args.includes('--deterministic-only'),
+        provider,
+        model,
+        baseUrl,
+        think,
+        temperature: temperatureRaw ? Number(temperatureRaw) : undefined,
+        presencePenalty: presencePenaltyRaw ? Number(presencePenaltyRaw) : undefined,
+        limit: limitRaw ? Number(limitRaw) : undefined,
+        unloadAfter: args.includes('--unload'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0 y Fase 1):');
@@ -214,6 +260,9 @@ async function main() {
       );
       console.log(
         '  import-boe-analysis  Importa análisis BOE (baseline Antigravity o LLM) verificando siempre cada cita contra el XML (--file=...)',
+      );
+      console.log(
+        '  benchmark-boe        Evalúa modelos locales (solo lectura BD) contra docs/boe/baseline-v1.json ([--model=...] [--think|--no-think] [--out=...])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',

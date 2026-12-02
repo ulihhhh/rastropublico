@@ -50,11 +50,13 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- verify-quotes --fix-pages` — verifica citas literales contra los PDFs archivados
 - `npm run worker -- ingest-boe --days=7` — ingiere sumarios oficiales del BOE (Secciones I y III) desde la API de Datos Abiertos de AEBOE
 - `npm run worker -- match-boe --min-score=0.35` — cruza normas sustantivas del BOE con compromisos publicados (motor léxico TF-IDF, coste 0 €) y propone candidatos en `ai_review_queue`
-- `npm run worker -- verify-boe-quotes` — descarga/cachea XML oficial del BOE (`SHA-256`), verifica citas deterministamente (Nivel 1, coste 0 €) y admite fallback LLM agnóstico (`--use-llm --provider=ollama|openai-compatible|gemini --model=...`)
+- `npm run worker -- verify-boe-quotes` — descarga/cachea XML oficial del BOE (`SHA-256`), verifica citas deterministamente (Nivel 1, coste 0 €) y admite fallback LLM agnóstico (`--use-llm --provider=ollama|openai-compatible|gemini --model=gemma4:12b --no-think`)
 - `npm run worker -- import-boe-analysis --file=docs/boe/baseline-v1.json` — importa un análisis BOE verificando siempre cada cita literalmente contra el XML oficial
+- `npm run worker -- benchmark-boe --provider=ollama --model=gemma4:12b --no-think --unload` — evalúa un modelo local (solo lectura BD) contra los 23 casos de `docs/boe/baseline-v1.json`
 
 ## Documentación
 
 - [Plan del proyecto (`docs/PLAN.md`)](docs/PLAN.md)
 - [Estado actual (`docs/CURRENT_STATE.md`)](docs/CURRENT_STATE.md)
+- [Benchmarks de modelos locales BOE (`docs/boe/BENCHMARKS.md`)](docs/boe/BENCHMARKS.md)
 - [Historial de cambios (`docs/CHANGELOG.md`)](docs/CHANGELOG.md)

@@ -1,0 +1,1072 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-02T09:10:18.116Z",
+  "baselinePath": "docs/boe/baseline-v1.json",
+  "baselineModel": "antigravity/antigravity-baseline-v1",
+  "config": {
+    "deterministicOnly": true,
+    "provider": "deterministic",
+    "model": "xml-tfidf-v1",
+    "baseUrl": "http://localhost:11434",
+    "think": null,
+    "temperature": null,
+    "presencePenalty": null
+  },
+  "summary": {
+    "totalCases": 23,
+    "expectedPositives": 6,
+    "expectedNegatives": 17,
+    "level1Deterministic": {
+      "tp": 2,
+      "fp": 1,
+      "tn": 16,
+      "fn": 4,
+      "errors": 0,
+      "accuracy": 0.7826,
+      "precision": 0.6667,
+      "recall": 0.3333,
+      "f1": 0.4444,
+      "specificity": 0.9412,
+      "clearCount": 3
+    },
+    "level2Llm": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "errors": 23,
+      "accuracy": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "specificity": 0,
+      "relationTypeExactOnTp": 0,
+      "quotes": {
+        "predictedPositives": 0,
+        "verified": 0,
+        "partial": 0,
+        "unverified": 0,
+        "missingQuote": 0,
+        "verifiedRateOnPredictedPositives": 0,
+        "tpWithVerifiedQuote": 0,
+        "endToEndRecall": 0,
+        "strictVerifiedPrecision": 0
+      },
+      "falsePositivesByCategory": {},
+      "falseNegativesMatchIds": [],
+      "falsePositivesMatchIds": []
+    },
+    "hybridPipeline": {
+      "tp": 2,
+      "fp": 1,
+      "tn": 0,
+      "fn": 0,
+      "errors": 20,
+      "accuracy": 0.6667,
+      "precision": 0.6667,
+      "recall": 1,
+      "f1": 0.8,
+      "specificity": 0,
+      "tpWithVerifiedQuote": 2,
+      "endToEndRecall": 0.3333,
+      "resolvedByLevel1": 3,
+      "sentToLevel2": 20
+    },
+    "latency": {
+      "totalMs": 0,
+      "firstCaseMs": 0,
+      "meanMs": 0,
+      "warmMeanMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0,
+      "maxMs": 0
+    }
+  },
+  "cases": [
+    {
+      "matchId": 1,
+      "boeId": "BOE-A-2026-25031",
+      "commitmentCode": "PSOE-29N-0375",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": true,
+        "score": 0.351,
+        "matchedTerms": [
+          "generaciones",
+          "futuras",
+          "decisiones",
+          "justicia",
+          "intergeneracional"
+        ],
+        "boeArticle": "Artículo 51. La política de juventud como pieza clave de la justicia intergeneracional.",
+        "boeQuote": "1. A los efectos de esta ley foral, se entiende por justicia intergeneracional el principio conforme al cual las generaciones presentes deben adoptar decisiones públicas y gestionar los recursos económicos, sociales, culturales y ambientales de modo que no se menoscabe la capacidad de las personas jóvenes actuales ni de las generaciones futuras para ejercer plenamente sus derechos, desarrollar sus proyectos vitales y acceder a oportunidades en condiciones de igualdad.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 2,
+      "boeId": "BOE-A-2026-25027",
+      "commitmentCode": "PSOE-29N-0252",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "partial",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.223,
+        "matchedTerms": [
+          "entornos",
+          "rurales",
+          "residuos",
+          "compostaje"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 3,
+      "boeId": "BOE-A-2026-24919",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.184,
+        "matchedTerms": [
+          "materiales",
+          "recursos"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 4,
+      "boeId": "BOE-A-2026-24916",
+      "commitmentCode": "PSOE-29N-0182",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.335,
+        "matchedTerms": [
+          "acreditacion",
+          "orientacion",
+          "excelencia",
+          "competencias",
+          "profesional",
+          "centros",
+          "formacion"
+        ],
+        "boeArticle": "Artículo 42. Condiciones de los centros de excelencia.",
+        "boeQuote": "Los centros de excelencia deberán acreditar, durante todo el periodo de vigencia de la calificación, su capacidad para desarrollar actuaciones de transformación digital y metodológica, formación del profesorado y personal formador, innovación, investigación aplicada, detección de necesidades de cualificación, actualización de ofertas formativas, incorporación de tecnología disruptiva, acreditación de competencias profesionales, emprendimiento, orientación profesional,",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 5,
+      "boeId": "BOE-A-2026-24979",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.192,
+        "matchedTerms": [
+          "violencia",
+          "mujer"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 6,
+      "boeId": "BOE-A-2026-24978",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.182,
+        "matchedTerms": [
+          "violencia",
+          "especializacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 7,
+      "boeId": "BOE-A-2026-24928",
+      "commitmentCode": "JUNTS-29N-0611",
+      "partySlug": "junts",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.149,
+        "matchedTerms": [
+          "energetica",
+          "invernadero",
+          "efecto",
+          "gases"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 8,
+      "boeId": "BOE-A-2026-24926",
+      "commitmentCode": "CC-29N-0060",
+      "partySlug": "cc",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.255,
+        "matchedTerms": [
+          "electrica",
+          "redes",
+          "distribucion",
+          "conexion",
+          "transporte"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 9,
+      "boeId": "BOE-A-2026-24809",
+      "commitmentCode": "PP-29N-0313",
+      "partySlug": "pp",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.259,
+        "matchedTerms": [
+          "ante",
+          "sanitarias",
+          "agencia",
+          "amenazas",
+          "estatal",
+          "salud"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 10,
+      "boeId": "BOE-A-2026-24685",
+      "commitmentCode": "PP-29N-0025",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.205,
+        "matchedTerms": [
+          "ceuta",
+          "melilla"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 11,
+      "boeId": "BOE-A-2026-24573",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.321,
+        "matchedTerms": [
+          "recursos",
+          "humanos",
+          "materiales"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 12,
+      "boeId": "BOE-A-2026-24317",
+      "commitmentCode": "PSOE-29N-0307",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": false,
+        "score": 0.196,
+        "matchedTerms": [
+          "evaluacion",
+          "ambiental"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 13,
+      "boeId": "BOE-A-2026-24298",
+      "commitmentCode": "PSOE-29N-0463",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "politica",
+          "naciones",
+          "unidas",
+          "mujeres"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 14,
+      "boeId": "BOE-A-2026-24296",
+      "commitmentCode": "PSOE-29N-0207",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "enacts",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.35,
+        "matchedTerms": [
+          "familias",
+          "reconocimiento",
+          "proteccion",
+          "monoparentales",
+          "apoyo"
+        ],
+        "boeArticle": "Preámbulo",
+        "boeQuote": "De conformidad con lo dispuesto en el artículo 86.2 de la Constitución, la Diputación Permanente del Congreso de los Diputados, en su sesión del día de hoy, acordó convalidar el Real Decreto-ley 35/2026, de 10 de noviembre, de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, publicado en el «Boletín Oficial del Estado» número 281, de 11 de noviembre de 2026.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 15,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0855",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.228,
+        "matchedTerms": [
+          "internacional",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 16,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0861",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.24,
+        "matchedTerms": [
+          "agencia",
+          "internacional",
+          "aecid",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 17,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0019",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.322,
+        "matchedTerms": [
+          "internacional",
+          "social",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 18,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0256",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.298,
+        "matchedTerms": [
+          "seguimiento",
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 19,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0258",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "frente",
+          "impactos",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 20,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "FRENTEAMPLIO-29N-0506",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.14,
+        "matchedTerms": [
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 21,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0004",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "medio",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 22,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0362",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "legal",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 23,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0662",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.163,
+        "matchedTerms": [
+          "contratos",
+          "aplicacion",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "skipped": true,
+        "ok": true,
+        "error": null,
+        "durationMs": 0,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": null,
+        "quoteStatus": "not_applicable"
+      }
+    }
+  ]
+}

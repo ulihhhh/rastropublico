@@ -16,7 +16,7 @@ import { createAIProvider, type AIProviderKind } from '../ai/index.js';
 import { buildIdfMap, tokenizeLegalText } from './match-boe.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-const BOE_XML_CACHE_DIR = path.join(REPO_ROOT, 'data/cache/boe');
+export const BOE_XML_CACHE_DIR = path.join(REPO_ROOT, 'data/cache/boe');
 
 export type BoeQuoteVerificationStatus = 'verified' | 'partial' | 'unverified' | 'not_applicable';
 
@@ -538,7 +538,7 @@ export function findBestBoeQuoteDeterministically(
   };
 }
 
-function safeBoeFilename(boeId: string): string {
+export function safeBoeFilename(boeId: string): string {
   const sanitized = boeId.replace(/[^A-Za-z0-9_-]/g, '');
   if (!sanitized) throw new Error(`Identificador BOE inválido: ${boeId}`);
   return `${sanitized}.xml`;
@@ -593,18 +593,39 @@ export async function fetchOrReadBoeXml(
   return { xml, sha256, cachePath, fromCache };
 }
 
-const BoeLlmAnalysisSchema = z.object({
+function normalizeNullableText(raw: unknown, maxLen: number): string | null {
+  if (raw === null || raw === undefined) return null;
+  const text = String(raw).trim();
+  if (!text) return null;
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, maxLen - 3).trimEnd()}...`;
+}
+
+function normalizeConfidence(raw: unknown): number {
+  if (raw === null || raw === undefined || raw === '') return 0.5;
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return 0.5;
+  if (n > 1 && n <= 100) return Math.round((n / 100) * 1000) / 1000;
+  return Math.min(1, Math.max(0, n));
+}
+
+export const BoeLlmAnalysisSchema = z.object({
   isValidMatch: z.boolean(),
-  relationType: z.enum(['enacts', 'advances', 'partial', 'contradicts', 'related']),
-  boeArticle: z.string().trim().max(160).nullable(),
-  boeQuote: z.string().trim().max(900).nullable(),
-  rationale: z.string().trim().min(10).max(500),
-  confidence: z.number().min(0).max(1),
+  relationType: z
+    .enum(['enacts', 'advances', 'partial', 'contradicts', 'related'])
+    .catch('related'),
+  boeArticle: z.preprocess((v) => normalizeNullableText(v, 160), z.string().max(160).nullable()),
+  boeQuote: z.preprocess((v) => normalizeNullableText(v, 1200), z.string().max(1200).nullable()),
+  rationale: z.preprocess(
+    (v) => normalizeNullableText(v, 600) ?? '',
+    z.string().min(5).max(600),
+  ),
+  confidence: z.preprocess(normalizeConfidence, z.number().min(0).max(1)),
 });
 
-type BoeLlmAnalysis = z.infer<typeof BoeLlmAnalysisSchema>;
+export type BoeLlmAnalysis = z.infer<typeof BoeLlmAnalysisSchema>;
 
-function buildContextExcerpts(sections: BoeXmlSection[], topSections: DeterministicSectionScore[]) {
+export function buildContextExcerpts(sections: BoeXmlSection[], topSections: DeterministicSectionScore[]) {
   const seen = new Set<number>();
   const excerpts: Array<{ index: number; heading: string; text: string; deterministicScore?: number }> = [];
 
@@ -642,7 +663,7 @@ function buildContextExcerpts(sections: BoeXmlSection[], topSections: Determinis
   return excerpts;
 }
 
-async function analyzeMatchWithLlm(input: {
+export async function analyzeMatchWithLlm(input: {
   provider: ReturnType<typeof createAIProvider>;
   act: { boeId: string; title: string; department: string | null; rank: string | null; publishedAt: Date };
   commitment: {
@@ -659,8 +680,10 @@ async function analyzeMatchWithLlm(input: {
     'Reglas estrictas:',
     '1. Responde únicamente con un objeto JSON válido siguiendo el esquema solicitado.',
     '2. Marca isValidMatch=false si la norma del BOE trata de otro tema o solo coincide en palabras genéricas (falso positivo léxico).',
-    '3. Si isValidMatch=true, copia en boeQuote un fragmento 100% LITERAL y EXACTO de los extractos del XML proporcionados (sin parafrasear ni alterar palabras) y pon en boeArticle la cabecera exacta del extracto.',
-    '4. Si isValidMatch=false, pon boeQuote=null, boeArticle=null, relationType="related" y explica brevemente por qué no aplica en rationale.',
+    '3. Distingue jurisdicción y órgano emisor: marca isValidMatch=false si es una ley autonómica o foral (Comunidad Autónoma/Foral) frente a un compromiso estatal, o un acuerdo organizativo interno de un órgano independiente (p. ej. CGPJ o reglamento interno de un consejo consultivo).',
+    '4. Sé estricto con el alcance material: marca isValidMatch=false si la norma solo realiza un acto puntual, subvención nominativa singular, convenio administrativo, actualización reglamentaria rutinaria o adopción genérica que no regula expresamente la medida o reforma legal/estructural prometida.',
+    '5. Si isValidMatch=true, copia en boeQuote un fragmento 100% LITERAL y EXACTO de los extractos del XML proporcionados (sin parafrasear ni alterar palabras) y pon en boeArticle solo el encabezado corto del extracto (<= 140 caracteres).',
+    '6. Si isValidMatch=false, pon boeQuote=null, boeArticle=null, relationType="related" y explica brevemente por qué no aplica en rationale.',
   ].join('\n');
 
   const excerptBlock = input.excerpts
@@ -678,7 +701,7 @@ async function analyzeMatchWithLlm(input: {
     'EXTRACTOS LITERALES DEL XML OFICIAL DEL BOE:',
     excerptBlock,
     '',
-    'Devuelve JSON con: isValidMatch (boolean), relationType ("enacts"|"advances"|"partial"|"contradicts"|"related"), boeArticle (string|null), boeQuote (string|null), rationale (string en español, conciso), confidence (0..1).',
+    'Devuelve JSON con TODOS estos campos obligatorios: isValidMatch (boolean), relationType ("enacts"|"advances"|"partial"|"contradicts"|"related"), boeArticle (string corto <=140 chars o null), boeQuote (cita literal exacta o null), rationale (string en español, máximo 2 frases y <=380 caracteres), confidence (número entre 0 y 1).',
   ].join('\n');
 
   return input.provider.generateStructured({

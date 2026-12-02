@@ -7,6 +7,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Benchmark reproducible de modelos locales BOE (`benchmark-boe`) y endurecimiento v2 de `verify-boe-quotes`:**
+  - Nuevo worker de solo lectura `benchmark-boe` (`packages/workers/src/jobs/benchmark-boe.ts`, CLI + 2 tests unitarios en `benchmark-boe.test.ts`): evalúa cualquier proveedor/modelo local contra `docs/boe/baseline-v1.json` midiendo matriz de confusión sustantiva (23 casos), tramo real de Gobierno activo (`governance.ts`, `n=10`), fidelidad literal de citas contra el XML oficial AEBOE (`verified`/`partial`/`unverified`), cobertura E2E y latencia en frío/caliente.
+  - Endurecimiento v2 de `BoeLlmAnalysisSchema` y prompt jurídico en `packages/workers/src/jobs/verify-boe-quotes.ts` (+1 test unitario en `boe-xml.test.ts`; total: **36 tests pasando**): normalización/truncado seguro de `rationale`, `boeArticle`, `boeQuote` y `confidence` (eliminando los `15/23` y `20/23` rechazos Zod detectados en Ronda 1) más reglas explícitas de jurisdicción autonómica/órganos independientes y alcance material.
+  - Informe completo en `docs/boe/BENCHMARKS.md` con los 8 JSON reproducibles en `docs/boe/benchmarks/` (Nivel 1 determinista, `gemma4:12b --no-think`/`--think`, `qwen3.5:9b` y `granite4.2:8b`) y actualización de `.env.example` recomendando `gemma4:12b` (`AI_THINK="false"`, `AI_TEMPERATURE="0.1"`).
 - **Verificador de citas del BOE sobre XML oficial + fallback agnóstico a LLM + baseline Antigravity:**
   - Esquema y migración `packages/db/migrations/0005_boe_xml_and_quote_verification.sql`: añadidas `xml_sha256` y `xml_fetched_at` a `legal_acts`, y `boe_article`, `boe_quote`, `boe_quote_status`, `boe_quote_meta`, `analysis_provider`, `analysis_model` a `commitment_legal_matches`.
   - Capa IA mejorada (`packages/workers/src/ai/provider.ts`, `types.ts`, `.env.example`): soporte configurable de `AI_THINK`, `AI_TEMPERATURE` y `AI_PRESENCE_PENALTY` tanto en Ollama como en proveedores `openai-compatible` (listo para LM Studio `:1234/v1`, `spy.py` `:11435` y Gemini).

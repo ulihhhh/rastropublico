@@ -1,0 +1,1055 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-02T09:28:48.518Z",
+  "baselinePath": "docs/boe/baseline-v1.json",
+  "baselineModel": "antigravity/antigravity-baseline-v1",
+  "config": {
+    "deterministicOnly": false,
+    "provider": "ollama",
+    "model": "granite4.2:8b",
+    "baseUrl": "http://localhost:11434",
+    "think": false,
+    "temperature": 0.1,
+    "presencePenalty": null
+  },
+  "summary": {
+    "totalCases": 23,
+    "expectedPositives": 6,
+    "expectedNegatives": 17,
+    "level1Deterministic": {
+      "tp": 2,
+      "fp": 1,
+      "tn": 16,
+      "fn": 4,
+      "errors": 0,
+      "accuracy": 0.7826,
+      "precision": 0.6667,
+      "recall": 0.3333,
+      "f1": 0.4444,
+      "specificity": 0.9412,
+      "clearCount": 3
+    },
+    "level2Llm": {
+      "tp": 1,
+      "fp": 2,
+      "tn": 0,
+      "fn": 0,
+      "errors": 20,
+      "accuracy": 0.3333,
+      "precision": 0.3333,
+      "recall": 1,
+      "f1": 0.5,
+      "specificity": 0,
+      "relationTypeExactOnTp": 1,
+      "quotes": {
+        "predictedPositives": 3,
+        "verified": 3,
+        "partial": 0,
+        "unverified": 0,
+        "missingQuote": 0,
+        "verifiedRateOnPredictedPositives": 1,
+        "tpWithVerifiedQuote": 1,
+        "endToEndRecall": 0.1667,
+        "strictVerifiedPrecision": 0.3333
+      },
+      "falsePositivesByCategory": {
+        "lexical_false_positive": 1,
+        "party_not_in_government": 1
+      },
+      "falseNegativesMatchIds": [],
+      "falsePositivesMatchIds": [
+        11,
+        22
+      ]
+    },
+    "hybridPipeline": {
+      "tp": 3,
+      "fp": 3,
+      "tn": 0,
+      "fn": 0,
+      "errors": 17,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1,
+      "f1": 0.6667,
+      "specificity": 0,
+      "tpWithVerifiedQuote": 3,
+      "endToEndRecall": 0.5,
+      "resolvedByLevel1": 3,
+      "sentToLevel2": 20
+    },
+    "latency": {
+      "totalMs": 486686,
+      "firstCaseMs": 19339,
+      "meanMs": 21160,
+      "warmMeanMs": 21243,
+      "medianMs": 20876,
+      "p95Ms": 27763,
+      "maxMs": 35446
+    }
+  },
+  "cases": [
+    {
+      "matchId": 1,
+      "boeId": "BOE-A-2026-25031",
+      "commitmentCode": "PSOE-29N-0375",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": true,
+        "score": 0.351,
+        "matchedTerms": [
+          "generaciones",
+          "futuras",
+          "decisiones",
+          "justicia",
+          "intergeneracional"
+        ],
+        "boeArticle": "Artículo 51. La política de juventud como pieza clave de la justicia intergeneracional.",
+        "boeQuote": "1. A los efectos de esta ley foral, se entiende por justicia intergeneracional el principio conforme al cual las generaciones presentes deben adoptar decisiones públicas y gestionar los recursos económicos, sociales, culturales y ambientales de modo que no se menoscabe la capacidad de las personas jóvenes actuales ni de las generaciones futuras para ejercer plenamente sus derechos, desarrollar sus proyectos vitales y acceder a oportunidades en condiciones de igualdad.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 19339,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 2,
+      "boeId": "BOE-A-2026-25027",
+      "commitmentCode": "PSOE-29N-0252",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "partial",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.223,
+        "matchedTerms": [
+          "entornos",
+          "rurales",
+          "residuos",
+          "compostaje"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 18871,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 3,
+      "boeId": "BOE-A-2026-24919",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.184,
+        "matchedTerms": [
+          "materiales",
+          "recursos"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 15328,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 4,
+      "boeId": "BOE-A-2026-24916",
+      "commitmentCode": "PSOE-29N-0182",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.335,
+        "matchedTerms": [
+          "acreditacion",
+          "orientacion",
+          "excelencia",
+          "competencias",
+          "profesional",
+          "centros",
+          "formacion"
+        ],
+        "boeArticle": "Artículo 42. Condiciones de los centros de excelencia.",
+        "boeQuote": "Los centros de excelencia deberán acreditar, durante todo el periodo de vigencia de la calificación, su capacidad para desarrollar actuaciones de transformación digital y metodológica, formación del profesorado y personal formador, innovación, investigación aplicada, detección de necesidades de cualificación, actualización de ofertas formativas, incorporación de tecnología disruptiva, acreditación de competencias profesionales, emprendimiento, orientación profesional,",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 26749,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 5,
+      "boeId": "BOE-A-2026-24979",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.192,
+        "matchedTerms": [
+          "violencia",
+          "mujer"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 17909,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 6,
+      "boeId": "BOE-A-2026-24978",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.182,
+        "matchedTerms": [
+          "violencia",
+          "especializacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 14483,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 7,
+      "boeId": "BOE-A-2026-24928",
+      "commitmentCode": "JUNTS-29N-0611",
+      "partySlug": "junts",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.149,
+        "matchedTerms": [
+          "energetica",
+          "invernadero",
+          "efecto",
+          "gases"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 21574,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 8,
+      "boeId": "BOE-A-2026-24926",
+      "commitmentCode": "CC-29N-0060",
+      "partySlug": "cc",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.255,
+        "matchedTerms": [
+          "electrica",
+          "redes",
+          "distribucion",
+          "conexion",
+          "transporte"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 27763,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 9,
+      "boeId": "BOE-A-2026-24809",
+      "commitmentCode": "PP-29N-0313",
+      "partySlug": "pp",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.259,
+        "matchedTerms": [
+          "ante",
+          "sanitarias",
+          "agencia",
+          "amenazas",
+          "estatal",
+          "salud"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 35446,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 10,
+      "boeId": "BOE-A-2026-24685",
+      "commitmentCode": "PP-29N-0025",
+      "partySlug": "pp",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.205,
+        "matchedTerms": [
+          "ceuta",
+          "melilla"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 22516,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 11,
+      "boeId": "BOE-A-2026-24573",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.321,
+        "matchedTerms": [
+          "recursos",
+          "humanos",
+          "materiales"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 14103,
+        "isValidMatch": true,
+        "relationType": "advances",
+        "boeArticle": "Artículo 9. La secretaría.",
+        "boeQuote": "c) Coordinar los recursos humanos y materiales asignados al Consejo.",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Artículo 9. La secretaría.",
+        "rationale": "La norma del BOE establece que la secretaría del Consejo Superior de Enseñanzas Artísticas se encarga de coordinar los recursos humanos y materiales asignados al Consejo, lo cual está directamente relacionado con el compromiso electoral de mejorar los recursos humanos y materiales de las enseñanzas artísticas. La coincidencia es sustantiva y no meramente léxica; el fragmento literal corresponde a una función relevante para el objetivo del compromiso.",
+        "confidence": 0.92
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 12,
+      "boeId": "BOE-A-2026-24317",
+      "commitmentCode": "PSOE-29N-0307",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": false,
+        "score": 0.196,
+        "matchedTerms": [
+          "evaluacion",
+          "ambiental"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 17826,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 13,
+      "boeId": "BOE-A-2026-24298",
+      "commitmentCode": "PSOE-29N-0463",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "politica",
+          "naciones",
+          "unidas",
+          "mujeres"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 22122,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 14,
+      "boeId": "BOE-A-2026-24296",
+      "commitmentCode": "PSOE-29N-0207",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "enacts",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.35,
+        "matchedTerms": [
+          "familias",
+          "reconocimiento",
+          "proteccion",
+          "monoparentales",
+          "apoyo"
+        ],
+        "boeArticle": "Preámbulo",
+        "boeQuote": "De conformidad con lo dispuesto en el artículo 86.2 de la Constitución, la Diputación Permanente del Congreso de los Diputados, en su sesión del día de hoy, acordó convalidar el Real Decreto-ley 35/2026, de 10 de noviembre, de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, publicado en el «Boletín Oficial del Estado» número 281, de 11 de noviembre de 2026.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 18618,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 15,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0855",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.228,
+        "matchedTerms": [
+          "internacional",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 22234,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 16,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0861",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.24,
+        "matchedTerms": [
+          "agencia",
+          "internacional",
+          "aecid",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 22380,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 17,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0019",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.322,
+        "matchedTerms": [
+          "internacional",
+          "social",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 19687,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 18,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0256",
+      "partySlug": "psoe",
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.298,
+        "matchedTerms": [
+          "seguimiento",
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 20876,
+        "isValidMatch": true,
+        "relationType": "advances",
+        "boeArticle": "Primero. Adopción del Programa de Trabajo 2026-2030 del Plan Nacional de Adaptación al Cambio Climático.",
+        "boeQuote": "De acuerdo con el artículo 17.5 de la Ley 7/2021, de 20 de mayo, de cambio climático y transición energética, con objeto de concretar la planificación operativa y la programación en materia de adaptación al cambio climático que garantice el desarrollo del PNACC en su segundo periodo de aplicación (2026-2030), se adopta el Segundo Programa de Trabajo del PNACC, publicado en la dirección:",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Primero. Adopción del Programa de Trabajo 2026-2030 del Plan Nacional de Adaptación al Cambio Climático.",
+        "rationale": "La norma del BOE adopta el Programa de Trabajo 2026-2030 del Plan Nacional de Adaptación al Cambio Climático, lo que corresponde directamente al compromiso del PSOE de reforzar el Plan Nacional de Adaptación con más recursos y mecanismos de seguimiento, sin mencionar la Ley de Adaptación al Cambio Climático. Por tanto, la norma avanza el compromiso en su componente de planificación y seguimiento, aunque no incluye la aprobación de la ley misma.",
+        "confidence": 0.92
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 19,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0258",
+      "partySlug": "psoe",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "frente",
+          "impactos",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 19049,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 20,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "FRENTEAMPLIO-29N-0506",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.14,
+        "matchedTerms": [
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 21173,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 21,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0004",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "medio",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 24588,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    },
+    {
+      "matchId": 22,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0362",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "legal",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 24732,
+        "isValidMatch": true,
+        "relationType": "advances",
+        "boeArticle": "Preámbulo",
+        "boeQuote": "Con esta subida del 5,3 por ciento, de acuerdo con el Informe presentado el 3 de noviembre de 2026 por la Comisión Asesora para el Análisis del Salario Mínimo Interprofesional, por un lado, se atiende de manera efectiva al derecho a una remuneración equitativa y suficiente que proporcione a las personas trabajadoras y a sus familias un nivel de vida decoroso; y, por otro, se mantiene el objetivo de que el salario mínimo interprofesional alcance el 60 por ciento del salario medio, dando cabal cumplimiento a lo dispuesto por el Comité Europeo de Derechos Sociales en aplicación de la Carta Social Europea y satisfaciendo el compromiso adquirido por el Gobierno en tal sentido.",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Preámbulo",
+        "rationale": "El extracto del BOE expresa explícitamente el objetivo de que el salario mínimo interprofesional alcance el 60 por ciento del salario medio, lo cual coincide directamente con el compromiso electoral de garantizar una subida progresiva del SMI con un suelo permanente del 60 % del salario medio neto. La coincidencia es sustantiva y no meramente léxica; el BOE menciona explícitamente el 60 % como objetivo, alineado con el programa.",
+        "confidence": 0.92
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 23,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0662",
+      "partySlug": "frente-amplio",
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.163,
+        "matchedTerms": [
+          "contratos",
+          "aplicacion",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": false,
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 500,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 500 character(s)\",\n    \"path\": [\n      \"rationale\"\n    ]\n  }\n]",
+        "durationMs": 19320,
+        "isValidMatch": null,
+        "relationType": null,
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "error",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": null,
+        "confidence": null
+      },
+      "hybrid": {
+        "source": "error",
+        "isValidMatch": null,
+        "quoteStatus": "error"
+      }
+    }
+  ]
+}

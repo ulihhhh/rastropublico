@@ -1,0 +1,1096 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-02T09:40:44.150Z",
+  "baselinePath": "docs/boe/baseline-v1.json",
+  "baselineModel": "antigravity/antigravity-baseline-v1",
+  "config": {
+    "deterministicOnly": false,
+    "provider": "ollama",
+    "model": "qwen3.5:9b",
+    "baseUrl": "http://localhost:11434",
+    "think": false,
+    "temperature": 0.1,
+    "presencePenalty": null
+  },
+  "summary": {
+    "totalCases": 23,
+    "expectedPositives": 6,
+    "expectedNegatives": 17,
+    "level1Deterministic": {
+      "tp": 2,
+      "fp": 1,
+      "tn": 16,
+      "fn": 4,
+      "errors": 0,
+      "accuracy": 0.7826,
+      "precision": 0.6667,
+      "recall": 0.3333,
+      "f1": 0.4444,
+      "specificity": 0.9412,
+      "clearCount": 3
+    },
+    "level2Llm": {
+      "tp": 3,
+      "fp": 1,
+      "tn": 16,
+      "fn": 3,
+      "errors": 0,
+      "accuracy": 0.8261,
+      "precision": 0.75,
+      "recall": 0.5,
+      "f1": 0.6,
+      "specificity": 0.9412,
+      "relationTypeExactOnTp": 1,
+      "quotes": {
+        "predictedPositives": 4,
+        "verified": 4,
+        "partial": 0,
+        "unverified": 0,
+        "missingQuote": 0,
+        "verifiedRateOnPredictedPositives": 1,
+        "tpWithVerifiedQuote": 3,
+        "endToEndRecall": 0.5,
+        "strictVerifiedPrecision": 0.75
+      },
+      "falsePositivesByCategory": {
+        "party_not_in_government": 1
+      },
+      "falseNegativesMatchIds": [
+        2,
+        3,
+        18
+      ],
+      "falsePositivesMatchIds": [
+        21
+      ]
+    },
+    "hybridPipeline": {
+      "tp": 3,
+      "fp": 2,
+      "tn": 15,
+      "fn": 3,
+      "errors": 0,
+      "accuracy": 0.7826,
+      "precision": 0.6,
+      "recall": 0.5,
+      "f1": 0.5455,
+      "specificity": 0.8824,
+      "tpWithVerifiedQuote": 3,
+      "endToEndRecall": 0.5,
+      "resolvedByLevel1": 3,
+      "sentToLevel2": 20
+    },
+    "governingPartySlice": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 5,
+      "fn": 3,
+      "errors": 0,
+      "accuracy": 0.7,
+      "precision": 1,
+      "recall": 0.4,
+      "f1": 0.5714,
+      "specificity": 1,
+      "totalCases": 10,
+      "expectedPositives": 5,
+      "tpWithVerifiedQuote": 2,
+      "endToEndRecall": 0.4
+    },
+    "latency": {
+      "totalMs": 214680,
+      "firstCaseMs": 12051,
+      "meanMs": 9334,
+      "warmMeanMs": 9210,
+      "medianMs": 9447,
+      "p95Ms": 12673,
+      "maxMs": 14837
+    }
+  },
+  "cases": [
+    {
+      "matchId": 1,
+      "boeId": "BOE-A-2026-25031",
+      "commitmentCode": "PSOE-29N-0375",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": true,
+        "score": 0.351,
+        "matchedTerms": [
+          "generaciones",
+          "futuras",
+          "decisiones",
+          "justicia",
+          "intergeneracional"
+        ],
+        "boeArticle": "Artículo 51. La política de juventud como pieza clave de la justicia intergeneracional.",
+        "boeQuote": "1. A los efectos de esta ley foral, se entiende por justicia intergeneracional el principio conforme al cual las generaciones presentes deben adoptar decisiones públicas y gestionar los recursos económicos, sociales, culturales y ambientales de modo que no se menoscabe la capacidad de las personas jóvenes actuales ni de las generaciones futuras para ejercer plenamente sus derechos, desarrollar sus proyectos vitales y acceder a oportunidades en condiciones de igualdad.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 12051,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es una Ley Foral de Navarra (jurisdicción autonómica) que no puede crear figuras vinculadas a un órgano estatal como el Consejo de la Juventud de España ni cumplir un compromiso de programa electoral del partido en el gobierno central.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 2,
+      "boeId": "BOE-A-2026-25027",
+      "commitmentCode": "PSOE-29N-0252",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "partial",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.223,
+        "matchedTerms": [
+          "entornos",
+          "rurales",
+          "residuos",
+          "compostaje"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 10750,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es una Orden Ministerial que establece normas generales de exención de autorización y procedimientos administrativos para el compostaje doméstico, no una ley o reforma estructural que impulse la 'valorización mediante biogás' ni regule específicamente las instalaciones de biogás prometidas en el programa electoral.",
+        "confidence": 0.85
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 3,
+      "boeId": "BOE-A-2026-24919",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.184,
+        "matchedTerms": [
+          "materiales",
+          "recursos"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 7314,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE establece el marco regulatorio general y los procedimientos de garantía de calidad para las enseñanzas artísticas superiores, pero no regula expresamente la medida específica de ampliar becas ni incorporar programas de bienestar emocional como elementos estructurales obligatorios del plan de estudios prometidos en el compromiso electoral.",
+        "confidence": 0.65
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 4,
+      "boeId": "BOE-A-2026-24916",
+      "commitmentCode": "PSOE-29N-0182",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.335,
+        "matchedTerms": [
+          "acreditacion",
+          "orientacion",
+          "excelencia",
+          "competencias",
+          "profesional",
+          "centros",
+          "formacion"
+        ],
+        "boeArticle": "Artículo 42. Condiciones de los centros de excelencia.",
+        "boeQuote": "Los centros de excelencia deberán acreditar, durante todo el periodo de vigencia de la calificación, su capacidad para desarrollar actuaciones de transformación digital y metodológica, formación del profesorado y personal formador, innovación, investigación aplicada, detección de necesidades de cualificación, actualización de ofertas formativas, incorporación de tecnología disruptiva, acreditación de competencias profesionales, emprendimiento, orientación profesional,",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 12673,
+        "isValidMatch": true,
+        "relationType": "enacts",
+        "boeArticle": "Real Decreto 1047/2026, de 26 de noviembre, de garantía de calidad de los centros privados del Sistema de Formación Profesional integrados en el sistema educ...",
+        "boeQuote": "3. En el primer año de calificación e incorporación a la red estatal, el centro de excelencia podrá realizar una estancia formativa o actuación equivalente de transferencia y aprendizaje en otro centro de excelencia de referencia, asignado o reconocido por el Ministerio de Educación, Formación Profesional y Deportes, con la participación de un equipo docente o técnico del centro.",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Artículo 44. Plan de excelencia de los centros que integran la Red Estatal de Centros de Excelencia de Formación Profesional.",
+        "rationale": "El Real Decreto regula expresamente la 'Red Estatal de Centros de Excelencia de Formación Profesional' y establece sus condiciones operativas (estancias formativas, acreditación), materializando directamente el compromiso de reforzar dicha red para la recualificación profesional.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 5,
+      "boeId": "BOE-A-2026-24979",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.192,
+        "matchedTerms": [
+          "violencia",
+          "mujer"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9771,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es un acuerdo interno de especialización funcional del Consejo General del Poder Judicial (órgano independiente), no una ley estatal ni un presupuesto que dotar de medios económicos o humanos al sistema judicial. El compromiso electoral exige 'más medios y mayor especialización' (implícito: recursos presupuestarios y ampliación de capacidad), mientras que el BOE solo reorganiza la competencia de dos plazas existentes sin crear nuevas ni asignar fondos.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 6,
+      "boeId": "BOE-A-2026-24978",
+      "commitmentCode": "PP-29N-0057",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.182,
+        "matchedTerms": [
+          "violencia",
+          "especializacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 6233,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es un acuerdo interno del Consejo General del Poder Judicial (órgano independiente) sobre especialización en violencia infantil, no una ley estatal que dotara de medios a las secciones de violencia sobre la mujer.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 7,
+      "boeId": "BOE-A-2026-24928",
+      "commitmentCode": "JUNTS-29N-0611",
+      "partySlug": "junts",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.149,
+        "matchedTerms": [
+          "energetica",
+          "invernadero",
+          "efecto",
+          "gases"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 10592,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es un Real Decreto estatal que regula específicamente la comercialización de gases fluorados y la formación de profesionales, no la estrategia integral de neutralidad climática ni las reducciones generales de emisiones prometidas por el programa electoral. Aunque comparte el objetivo genérico de reducir emisiones de GEI, no establece la reforma legal o estructural sustantiva (como un plan nacional o ley marco) requerida para cumplir el compromiso político.",
+        "confidence": 0.15
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 8,
+      "boeId": "BOE-A-2026-24926",
+      "commitmentCode": "CC-29N-0060",
+      "partySlug": "cc",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.255,
+        "matchedTerms": [
+          "electrica",
+          "redes",
+          "distribucion",
+          "conexion",
+          "transporte"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9031,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE establece requisitos técnicos de conexión y seguridad para instalaciones existentes o nuevas (actualización reglamentaria), pero no crea el 'programa estatal extraordinario de inversión' ni la nueva capacidad estructural prometida en el compromiso electoral.",
+        "confidence": 0.85
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 9,
+      "boeId": "BOE-A-2026-24809",
+      "commitmentCode": "PP-29N-0313",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.259,
+        "matchedTerms": [
+          "ante",
+          "sanitarias",
+          "agencia",
+          "amenazas",
+          "estatal",
+          "salud"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 14837,
+        "isValidMatch": true,
+        "relationType": "enacts",
+        "boeArticle": "Real Decreto 1072/2026, de 25 de noviembre, por el que se aprueba el Plan Estatal de Preparación y Respuesta frente a amenazas graves para la salud.",
+        "boeQuote": "La Ley 7/2025, de 28 de julio, por la que se crea la Agencia Estatal de Salud Pública y se modifica la Ley 33/2011, de 4 de octubre, General de Salud Pública, asigna las funciones de naturaleza técnico-científica en el ámbito de la preparación y respuesta ante riesgos y emergencias sanitarias previstas en los apartados a) y b) del artículo 14 de la Ley 33/2011, de 4 de octubre, a la Agencia Estatal de Salud Pública sin perjuicio de las competencias que corresponden a otras autoridades. Este real decreto incluye las provisiones necesarias para la integración de la Agencia Estatal de Salud Pública en la arquitectura de la preparación y respuesta frente a amenazas graves para la salud del Estado",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Preámbulo (II)",
+        "rationale": "El Real Decreto estatal aprueba el Plan Estatal que integra formalmente la Agencia Estatal de Salud Pública, ejecutando directamente el compromiso de fortalecerla para la preparación y respuesta ante amenazas sanitarias.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 10,
+      "boeId": "BOE-A-2026-24685",
+      "commitmentCode": "PP-29N-0025",
+      "partySlug": "pp",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.205,
+        "matchedTerms": [
+          "ceuta",
+          "melilla"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 8791,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es una Resolución administrativa que publica un Convenio de ejecución presupuestaria y seguimiento, no una Ley aprobada. El compromiso electoral exigía explícitamente la aprobación de una 'nueva ley' para adaptar la normativa urbanística, lo cual no se ha cumplido con este acto administrativo.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 11,
+      "boeId": "BOE-A-2026-24573",
+      "commitmentCode": "PSOE-29N-0175",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.321,
+        "matchedTerms": [
+          "recursos",
+          "humanos",
+          "materiales"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 7582,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es una Orden del Ministerio de Educación que regula exclusivamente el funcionamiento interno y la composición del Consejo Superior de Enseñanzas Artísticas (órgano consultivo), sin desarrollar las medidas sustantivas prometidas como ampliación de becas, mejora de recursos humanos/materiales para los estudios ni programas de bienestar emocional.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 12,
+      "boeId": "BOE-A-2026-24317",
+      "commitmentCode": "PSOE-29N-0307",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "wrong_jurisdiction",
+      "deterministic": {
+        "clear": false,
+        "score": 0.196,
+        "matchedTerms": [
+          "evaluacion",
+          "ambiental"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 7339,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es una ley autonómica de Castilla-La Mancha (competencia exclusiva regional) que modifica la legislación ambiental local, no una ley estatal que cree la Agencia Nacional prometida en el programa electoral.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 13,
+      "boeId": "BOE-A-2026-24298",
+      "commitmentCode": "PSOE-29N-0463",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "politica",
+          "naciones",
+          "unidas",
+          "mujeres"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 7337,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es un acuerdo administrativo de financiación puntual entre España y ONU Mujeres, no una ley o reforma estructural que despliegue la Estrategia de Cooperación Feminista ni impulse la elección de la SG de la ONU.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 14,
+      "boeId": "BOE-A-2026-24296",
+      "commitmentCode": "PSOE-29N-0207",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "enacts",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": true,
+        "score": 0.35,
+        "matchedTerms": [
+          "familias",
+          "reconocimiento",
+          "proteccion",
+          "monoparentales",
+          "apoyo"
+        ],
+        "boeArticle": "Preámbulo",
+        "boeQuote": "De conformidad con lo dispuesto en el artículo 86.2 de la Constitución, la Diputación Permanente del Congreso de los Diputados, en su sesión del día de hoy, acordó convalidar el Real Decreto-ley 35/2026, de 10 de noviembre, de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, publicado en el «Boletín Oficial del Estado» número 281, de 11 de noviembre de 2026.",
+        "quoteStatus": "verified"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9447,
+        "isValidMatch": true,
+        "relationType": "enacts",
+        "boeArticle": "Resolución de 18 de noviembre de 2026, del Congreso de los Diputados, por la que se ordena la publicación del Acuerdo de convalidación del Real Decreto-ley 3...",
+        "boeQuote": "De conformidad con lo dispuesto en el artículo 86.2 de la Constitución, la Diputación Permanente del Congreso de los Diputados, en su sesión del día de hoy, acordó convalidar el Real Decreto-ley 35/2026, de 10 de noviembre, de medidas urgentes para el reconocimiento y protección a las familias monoparentales y otras medidas de apoyo a familias, publicado en el «Boletín Oficial del Estado» número 281, de 11 de noviembre de 2026.",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Preámbulo",
+        "rationale": "La norma es una resolución estatal (Congreso) que convalida un Real Decreto-ley específico sobre protección a familias monoparentales, cumpliendo sustantivamente el compromiso de desarrollar dicha normativa. No se trata de un acto puntual ni autonómico.",
+        "confidence": 0.98
+      },
+      "hybrid": {
+        "source": "level1_deterministic",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 15,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0855",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.228,
+        "matchedTerms": [
+          "internacional",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9629,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es un Real Decreto que regula la concesión de seis subvenciones directas y singulares a entidades concretas (actuación puntual), no una ley o reforma estructural que establezca el incremento general de recursos al 0,7% de la RNB prometido en el programa electoral.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 16,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0861",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.24,
+        "matchedTerms": [
+          "agencia",
+          "internacional",
+          "aecid",
+          "desarrollo",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 10069,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es un Real Decreto que regula la concesión de subvenciones puntuales y singulares a entidades concretas (como el IECAH), no la aprobación de un nuevo Contrato de Gestión para la AECID como institución. El compromiso electoral exige una reforma estructural o contractual específica, mientras que esta norma es un acto administrativo de gasto puntual.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 17,
+      "boeId": "BOE-A-2026-24188",
+      "commitmentCode": "FRENTEAMPLIO-29N-0019",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.322,
+        "matchedTerms": [
+          "internacional",
+          "social",
+          "cooperacion"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9244,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE regula la concesión de seis subvenciones singulares y excepcionales a entidades concretas (como la Universidad Autónoma de Madrid), no establece la asignación presupuestaria general del 0,7% ni reforma la estructura legal para garantizar dicho compromiso. Se trata de un acto administrativo puntual que financia actuaciones específicas, no la medida estructural prometida.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 18,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0256",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": true,
+      "expectedHumanApproved": true,
+      "expectedRelationType": "advances",
+      "rejectionCategory": null,
+      "deterministic": {
+        "clear": false,
+        "score": 0.298,
+        "matchedTerms": [
+          "seguimiento",
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 7681,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es una Orden Ministerial que adopta un Programa de Trabajo operativo (2026-2030) para el Plan Nacional existente, no la Ley de Adaptación al Cambio Climático prometida. El compromiso electoral exige aprobar una nueva ley y reforzar con recursos, mientras que esta norma solo actualiza la planificación operativa sin crear la estructura legal solicitada.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 19,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "PSOE-29N-0258",
+      "partySlug": "psoe",
+      "inActiveGovernment": true,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "scope_mismatch",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "frente",
+          "impactos",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 5902,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma adopta un Programa de Trabajo general del Plan Nacional de Adaptación al Cambio Climático (PNACC) y no regula expresamente la medida específica de ampliar la red de refugios climáticos prometida.",
+        "confidence": 0.85
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 20,
+      "boeId": "BOE-A-2026-24263",
+      "commitmentCode": "FRENTEAMPLIO-29N-0506",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.14,
+        "matchedTerms": [
+          "adaptacion",
+          "cambio",
+          "climatico"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9575,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es una Orden Ministerial que adopta el Programa de Trabajo operativo (2026-2030) del Plan Nacional, no la Ley o reforma estructural específica sobre gestión de inundaciones y recursos hídricos prometida. El compromiso electoral exige la ejecución prioritaria de medidas sustantivas concretas en esos ámbitos, mientras que esta norma es un acto administrativo de planificación general y programación rutinaria sin contenido normativo específico sobre las medidas de adaptación a inundaciones.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 21,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0004",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.222,
+        "matchedTerms": [
+          "medio",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 9878,
+        "isValidMatch": true,
+        "relationType": "enacts",
+        "boeArticle": "Real Decreto 1013/2026, de 18 de noviembre, por el que se fija el salario mínimo interprofesional para 2027.",
+        "boeQuote": "se mantiene el objetivo de que el salario mínimo interprofesional alcance el 60 por ciento del salario medio, dando cabal cumplimiento a lo dispuesto por el Comité Europeo de Derechos Sociales en aplicación de la Carta Social Europea y satisfaciendo el compromiso adquirido por el Gobierno en tal sentido.",
+        "quoteStatus": "verified",
+        "quoteSimilarity": 1,
+        "matchedSection": "Preámbulo",
+        "rationale": "El Real Decreto fija expresamente el SMI para 2027 cumpliendo el objetivo del 60% del salario medio neto prometido, actuando como la norma legal que ejecuta el compromiso electoral.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": true,
+        "quoteStatus": "verified"
+      }
+    },
+    {
+      "matchId": 22,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0362",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "party_not_in_government",
+      "deterministic": {
+        "clear": false,
+        "score": 0.186,
+        "matchedTerms": [
+          "legal",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 8724,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma es un Real Decreto de fijación anual del SMI (2027) que establece una cuantía puntual y no contiene la reforma legal estructural ni el mecanismo automático para garantizar el suelo permanente al 60% del salario medio neto prometido.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    },
+    {
+      "matchId": 23,
+      "boeId": "BOE-A-2026-24189",
+      "commitmentCode": "FRENTEAMPLIO-29N-0662",
+      "partySlug": "frente-amplio",
+      "inActiveGovernment": false,
+      "expectedSubstantive": false,
+      "expectedHumanApproved": false,
+      "expectedRelationType": "related",
+      "rejectionCategory": "lexical_false_positive",
+      "deterministic": {
+        "clear": false,
+        "score": 0.163,
+        "matchedTerms": [
+          "contratos",
+          "aplicacion",
+          "interprofesional",
+          "minimo",
+          "salario"
+        ],
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable"
+      },
+      "llm": {
+        "ok": true,
+        "error": null,
+        "durationMs": 10230,
+        "isValidMatch": false,
+        "relationType": "related",
+        "boeArticle": null,
+        "boeQuote": null,
+        "quoteStatus": "not_applicable",
+        "quoteSimilarity": 0,
+        "matchedSection": null,
+        "rationale": "La norma del BOE es un Real Decreto que únicamente fija la cuantía numérica del salario mínimo interprofesional para 2027 y sus efectos en contratos privados. No contiene ninguna disposición específica sobre contratación pública ni regula el tratamiento de autónomos dependientes (TRADE) en subcontratación, por lo que no cumple con el compromiso de indexar automáticamente los contratos públicos a estas condiciones.",
+        "confidence": 0.95
+      },
+      "hybrid": {
+        "source": "level2_llm",
+        "isValidMatch": false,
+        "quoteStatus": "not_applicable"
+      }
+    }
+  ]
+}
