@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  buildFulfillmentStatusCounts,
+  parseComparePartiesParam,
   validateApproveByFilterBody,
   validateBulkDecisionBody,
   validateReviewDecisionBody,
@@ -116,5 +118,43 @@ describe('validateApproveByFilterBody', () => {
       assert.equal(res.value.party, 'pp');
       assert.equal(res.value.minConfidence, 0.9);
     }
+  });
+});
+
+describe('parseComparePartiesParam', () => {
+  const available = ['pp', 'psoe', 'vox', 'frente-amplio', 'junts', 'cc'];
+
+  it('selecciona los 3 primeros partidos por defecto cuando no hay parámetro o todos son inválidos', () => {
+    assert.deepEqual(parseComparePartiesParam(undefined, available), ['pp', 'psoe', 'vox']);
+    assert.deepEqual(parseComparePartiesParam('desconocido,otro', available), ['pp', 'psoe', 'vox']);
+  });
+
+  it('filtra slugs válidos, deduplica y respeta el máximo de columnas', () => {
+    assert.deepEqual(
+      parseComparePartiesParam('PSOE, junts, psoe, cc, vox, pp', available, 4),
+      ['psoe', 'junts', 'cc', 'vox'],
+    );
+  });
+});
+
+describe('buildFulfillmentStatusCounts', () => {
+  it('agrega estados de cumplimiento y calcula porcentaje de avance correctamente', () => {
+    const res = buildFulfillmentStatusCounts([
+      { fulfillmentStatus: 'enacted', count: 2 },
+      { fulfillmentStatus: 'in_progress', count: 3 },
+      { fulfillmentStatus: 'partial', count: 1 },
+      { fulfillmentStatus: 'pending', count: 14 },
+      { fulfillmentStatus: 'contradicted', count: 0 },
+    ]);
+    assert.equal(res.total, 20);
+    assert.equal(res.activeCount, 6);
+    assert.equal(res.progressRatePct, 30);
+    assert.equal(res.pending, 14);
+  });
+
+  it('maneja listas vacías sin división por cero', () => {
+    const res = buildFulfillmentStatusCounts([]);
+    assert.equal(res.total, 0);
+    assert.equal(res.progressRatePct, 0);
   });
 });

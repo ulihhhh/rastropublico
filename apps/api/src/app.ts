@@ -243,6 +243,60 @@ function parseBoundedInt(raw: string | undefined, fallback: number, min: number,
   return Math.min(Math.max(min, Math.trunc(n)), max);
 }
 
+export function parseComparePartiesParam(
+  raw: string | undefined,
+  availableSlugs: string[],
+  maxParties = 4,
+): string[] {
+  const availableSet = new Set(availableSlugs);
+  if (raw && raw.trim()) {
+    const picked: string[] = [];
+    const seen = new Set<string>();
+    for (const part of raw.split(',')) {
+      const slug = part.trim().toLowerCase();
+      if (!slug || seen.has(slug) || !availableSet.has(slug)) continue;
+      seen.add(slug);
+      picked.push(slug);
+      if (picked.length >= maxParties) break;
+    }
+    if (picked.length > 0) return picked;
+  }
+  return availableSlugs.slice(0, Math.min(3, maxParties));
+}
+
+export interface FulfillmentStatusCounts {
+  enacted: number;
+  in_progress: number;
+  partial: number;
+  pending: number;
+  contradicted: number;
+  abandoned: number;
+}
+
+export function buildFulfillmentStatusCounts(
+  rows: Array<{ fulfillmentStatus: string; count: number }>,
+): FulfillmentStatusCounts & { total: number; activeCount: number; progressRatePct: number } {
+  const counts: FulfillmentStatusCounts = {
+    enacted: 0,
+    in_progress: 0,
+    partial: 0,
+    pending: 0,
+    contradicted: 0,
+    abandoned: 0,
+  };
+  let total = 0;
+  for (const r of rows) {
+    const n = Number(r.count) || 0;
+    total += n;
+    if (r.fulfillmentStatus in counts) {
+      counts[r.fulfillmentStatus as keyof FulfillmentStatusCounts] += n;
+    }
+  }
+  const activeCount = counts.enacted + counts.in_progress + counts.partial;
+  const progressRatePct = total > 0 ? Math.round((activeCount / total) * 1000) / 10 : 0;
+  return { ...counts, total, activeCount, progressRatePct };
+}
+
 export function createApp() {
   const app = new Hono();
 
@@ -493,6 +547,491 @@ export function createApp() {
     ]);
 
     return c.json({ data: rows, count: rows.length, total: total ?? rows.length, limit, offset });
+  });
+
+  app.get('/api/commitments/:id/similar', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json({ error: 'ID de compromiso inválido' }, 400);
+    }
+
+    const limit = parseBoundedInt(c.req.query('limit'), 8, 1, 20);
+    const sameAreaOnly = c.req.query('sameAreaOnly') === 'true';
+    const includeSameParty = c.req.query('includeSameParty') === 'true';
+    const minSimRaw = Number(c.req.query('minSimilarity'));
+    const minSimilarity = Number.isFinite(minSimRaw) ? Math.max(0, Math.min(1, minSimRaw)) : 0.4;
+
+    const [source] = await db
+      .select({
+        id: manifestoCommitments.id,
+        partyId: manifestoCommitments.partyId,
+        partySlug: parties.slug,
+        partyShortName: parties.shortName,
+        partyColor: parties.colorHex,
+        code: manifestoCommitments.code,
+        policyArea: manifestoCommitments.policyArea,
+        summary: manifestoCommitments.summary,
+        embedding: manifestoCommitments.embedding,
+        embeddingModel: manifestoCommitments.embeddingModel,
+      })
+      .from(manifestoCommitments)
+      .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+      .where(eq(manifestoCommitments.id, id))
+      .limit(1);
+
+    if (!source) {
+      return c.json({ error: 'Compromiso no encontrado' }, 404);
+    }
+    if (!source.embedding || !source.embeddingModel) {
+      return c.json({
+        source: {
+          id: source.id,
+          code: source.code,
+          partySlug: source.partySlug,
+          partyShortName: source.partyShortName,
+          policyArea: source.policyArea,
+          summary: source.summary,
+        },
+        embeddingModel: null,
+        data: [],
+      });
+    }
+
+    const vecLiteral = `[${source.embedding.join(',')}]`;
+    const similarityExpr = sql<number>`(1 - (${manifestoCommitments.embedding} <=> ${vecLiteral}::vector))::float8`;
+
+    const conditions: SQL[] = [
+      eq(manifestoCommitments.reviewStatus, 'published'),
+      eq(manifestoCommitments.embeddingModel, source.embeddingModel),
+      sql`${manifestoCommitments.id} <> ${source.id}`,
+      sql`${manifestoCommitments.embedding} IS NOT NULL`,
+      sql`(1 - (${manifestoCommitments.embedding} <=> ${vecLiteral}::vector)) >= ${minSimilarity}`,
+    ];
+    if (!includeSameParty) {
+      conditions.push(sql`${manifestoCommitments.partyId} <> ${source.partyId}`);
+    }
+    if (sameAreaOnly) {
+      conditions.push(eq(manifestoCommitments.policyArea, source.policyArea));
+    }
+
+    const rows = await db
+      .select({
+        id: manifestoCommitments.id,
+        code: manifestoCommitments.code,
+        partySlug: parties.slug,
+        partyShortName: parties.shortName,
+        partyColor: parties.colorHex,
+        policyArea: manifestoCommitments.policyArea,
+        actionType: manifestoCommitments.actionType,
+        summary: manifestoCommitments.summary,
+        verbatimQuote: manifestoCommitments.verbatimQuote,
+        pageNumber: manifestoCommitments.pageNumber,
+        fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+        importanceLevel: manifestoCommitments.importanceLevel,
+        relevanceScore: manifestoCommitments.relevanceScore,
+        quoteVerificationStatus: manifestoCommitments.quoteVerificationStatus,
+        similarity: similarityExpr,
+      })
+      .from(manifestoCommitments)
+      .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+      .where(and(...conditions))
+      .orderBy(sql`${manifestoCommitments.embedding} <=> ${vecLiteral}::vector`)
+      .limit(limit);
+
+    return c.json({
+      source: {
+        id: source.id,
+        code: source.code,
+        partySlug: source.partySlug,
+        partyShortName: source.partyShortName,
+        partyColor: source.partyColor,
+        policyArea: source.policyArea,
+        summary: source.summary,
+      },
+      embeddingModel: source.embeddingModel,
+      data: rows.map((r) => ({
+        ...r,
+        similarity: Math.round(Number(r.similarity) * 1000) / 1000,
+      })),
+    });
+  });
+
+  app.get('/api/compare', async (c) => {
+    const rawParties = c.req.query('parties');
+    const policyArea = c.req.query('policyArea')?.trim() ?? 'all';
+    const actionType = c.req.query('actionType')?.trim() ?? 'all';
+    const importance = c.req.query('importance')?.trim() ?? 'all';
+    const q = c.req.query('q')?.trim() ?? '';
+    const limitPerParty = parseBoundedInt(c.req.query('limitPerParty'), 12, 1, 30);
+
+    const availablePartiesRows = await db
+      .select({
+        id: parties.id,
+        slug: parties.slug,
+        shortName: parties.shortName,
+        fullName: parties.fullName,
+        colorHex: parties.colorHex,
+        seatsCongress29n: parties.seatsCongress29n,
+        publishedCount: sql<number>`count(${manifestoCommitments.id})::int`,
+        highCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
+      })
+      .from(parties)
+      .innerJoin(
+        manifestoCommitments,
+        and(
+          eq(manifestoCommitments.partyId, parties.id),
+          eq(manifestoCommitments.reviewStatus, 'published'),
+        ),
+      )
+      .groupBy(parties.id)
+      .orderBy(desc(parties.seatsCongress29n), asc(parties.shortName));
+
+    const availableSlugs = availablePartiesRows.map((p) => p.slug);
+    const selectedSlugs = parseComparePartiesParam(rawParties, availableSlugs, 4);
+    const partyBySlug = new Map(availablePartiesRows.map((p) => [p.slug, p]));
+
+    if (selectedSlugs.length === 0) {
+      return c.json({
+        availableParties: availablePartiesRows,
+        selectedParties: [],
+        areaBreakdown: [],
+        columns: [],
+      });
+    }
+
+    const selectedPartyIds = selectedSlugs
+      .map((s) => partyBySlug.get(s)?.id)
+      .filter((id): id is number => typeof id === 'number');
+
+    const areaRows = await db
+      .select({
+        policyArea: manifestoCommitments.policyArea,
+        partySlug: parties.slug,
+        count: sql<number>`count(*)::int`,
+        highCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
+      })
+      .from(manifestoCommitments)
+      .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+      .where(
+        and(
+          eq(manifestoCommitments.reviewStatus, 'published'),
+          inArray(manifestoCommitments.partyId, selectedPartyIds),
+        ),
+      )
+      .groupBy(manifestoCommitments.policyArea, parties.slug);
+
+    const areaMap = new Map<
+      string,
+      { policyArea: string; total: number; countsByParty: Record<string, number> }
+    >();
+    for (const row of areaRows) {
+      const existing = areaMap.get(row.policyArea) ?? {
+        policyArea: row.policyArea,
+        total: 0,
+        countsByParty: Object.fromEntries(selectedSlugs.map((s) => [s, 0])),
+      };
+      existing.countsByParty[row.partySlug] = row.count;
+      existing.total += row.count;
+      areaMap.set(row.policyArea, existing);
+    }
+    const areaBreakdown = Array.from(areaMap.values()).sort((a, b) => b.total - a.total);
+
+    const approvedMatchCounts = await db
+      .select({
+        commitmentId: commitmentLegalMatches.commitmentId,
+        approvedMatches: sql<number>`count(*)::int`,
+      })
+      .from(commitmentLegalMatches)
+      .where(eq(commitmentLegalMatches.reviewStatus, 'approved'))
+      .groupBy(commitmentLegalMatches.commitmentId);
+    const matchCountByCommitment = new Map(
+      approvedMatchCounts.map((r) => [r.commitmentId, r.approvedMatches]),
+    );
+
+    const columns = await Promise.all(
+      selectedSlugs.map(async (slug) => {
+        const party = partyBySlug.get(slug)!;
+        const conditions: SQL[] = [
+          eq(manifestoCommitments.partyId, party.id),
+          eq(manifestoCommitments.reviewStatus, 'published'),
+        ];
+        if (policyArea !== 'all') {
+          conditions.push(eq(manifestoCommitments.policyArea, policyArea));
+        }
+        if (actionType !== 'all') {
+          conditions.push(eq(manifestoCommitments.actionType, actionType));
+        }
+        if (importance !== 'all') {
+          conditions.push(eq(manifestoCommitments.importanceLevel, importance));
+        }
+        if (q) {
+          const pattern = `%${q}%`;
+          const searchCond = or(
+            ilike(manifestoCommitments.summary, pattern),
+            ilike(manifestoCommitments.verbatimQuote, pattern),
+            ilike(manifestoCommitments.code, pattern),
+          );
+          if (searchCond) conditions.push(searchCond);
+        }
+
+        const whereClause = and(...conditions);
+        const [items, [stats]] = await Promise.all([
+          db
+            .select({
+              id: manifestoCommitments.id,
+              code: manifestoCommitments.code,
+              policyArea: manifestoCommitments.policyArea,
+              actionType: manifestoCommitments.actionType,
+              summary: manifestoCommitments.summary,
+              verbatimQuote: manifestoCommitments.verbatimQuote,
+              pageNumber: manifestoCommitments.pageNumber,
+              fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+              relevanceScore: manifestoCommitments.relevanceScore,
+              importanceLevel: manifestoCommitments.importanceLevel,
+              quoteVerificationStatus: manifestoCommitments.quoteVerificationStatus,
+              hasEmbedding: sql<boolean>`${manifestoCommitments.embedding} IS NOT NULL`,
+            })
+            .from(manifestoCommitments)
+            .where(whereClause)
+            .orderBy(desc(manifestoCommitments.relevanceScore), asc(manifestoCommitments.id))
+            .limit(limitPerParty),
+          db
+            .select({
+              totalMatching: sql<number>`count(*)::int`,
+              highCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
+            })
+            .from(manifestoCommitments)
+            .where(whereClause),
+        ]);
+
+        return {
+          party: {
+            id: party.id,
+            slug: party.slug,
+            shortName: party.shortName,
+            fullName: party.fullName,
+            colorHex: party.colorHex,
+            seatsCongress29n: party.seatsCongress29n,
+            publishedCount: party.publishedCount,
+          },
+          totalMatching: stats?.totalMatching ?? 0,
+          highCount: stats?.highCount ?? 0,
+          commitments: items.map((item) => ({
+            ...item,
+            approvedMatchesCount: matchCountByCommitment.get(item.id) ?? 0,
+          })),
+        };
+      }),
+    );
+
+    return c.json({
+      availableParties: availablePartiesRows,
+      selectedParties: selectedSlugs,
+      areaBreakdown,
+      columns,
+    });
+  });
+
+  app.get('/api/fulfillment', async (c) => {
+    const termSlug = c.req.query('term')?.trim() ?? 'all';
+
+    const [allTerms, partyRows, commitmentStatusRows, commitmentAreaRows] = await Promise.all([
+      db.select().from(governmentTerms).orderBy(desc(governmentTerms.startsAt)),
+      db.select().from(parties).orderBy(desc(parties.seatsCongress29n), asc(parties.shortName)),
+      db
+        .select({
+          partyId: manifestoCommitments.partyId,
+          fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+          count: sql<number>`count(*)::int`,
+          highCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.importanceLevel} = 'high')::int`,
+          quoteVerifiedCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.quoteVerificationStatus} = 'verified')::int`,
+        })
+        .from(manifestoCommitments)
+        .where(eq(manifestoCommitments.reviewStatus, 'published'))
+        .groupBy(manifestoCommitments.partyId, manifestoCommitments.fulfillmentStatus),
+      db
+        .select({
+          partyId: manifestoCommitments.partyId,
+          policyArea: manifestoCommitments.policyArea,
+          total: sql<number>`count(*)::int`,
+          activeCount: sql<number>`count(*) FILTER (WHERE ${manifestoCommitments.fulfillmentStatus} IN ('enacted', 'in_progress', 'partial'))::int`,
+        })
+        .from(manifestoCommitments)
+        .where(eq(manifestoCommitments.reviewStatus, 'published'))
+        .groupBy(manifestoCommitments.partyId, manifestoCommitments.policyArea),
+    ]);
+
+    const selectedTerm =
+      termSlug !== 'all' ? allTerms.find((t) => t.slug === termSlug) ?? null : null;
+
+    const actWindowConditions: SQL[] = [];
+    if (selectedTerm) {
+      actWindowConditions.push(gte(legalActs.publishedAt, selectedTerm.startsAt));
+      if (selectedTerm.endsAt) {
+        actWindowConditions.push(lte(legalActs.publishedAt, selectedTerm.endsAt));
+      }
+    }
+    const actWindowWhere = actWindowConditions.length > 0 ? and(...actWindowConditions) : undefined;
+
+    const [boeWindowStats] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        relevant: sql<number>`count(*) FILTER (WHERE ${legalActs.isRelevant} = true)::int`,
+      })
+      .from(legalActs)
+      .where(actWindowWhere);
+
+    const approvedMatchConditions: SQL[] = [
+      eq(commitmentLegalMatches.reviewStatus, 'approved'),
+      ...actWindowConditions,
+    ];
+
+    const approvedMatches = await db
+      .select({
+        id: commitmentLegalMatches.id,
+        relationType: commitmentLegalMatches.relationType,
+        score: commitmentLegalMatches.score,
+        rationale: commitmentLegalMatches.rationale,
+        boeArticle: commitmentLegalMatches.boeArticle,
+        boeQuote: commitmentLegalMatches.boeQuote,
+        boeQuoteStatus: commitmentLegalMatches.boeQuoteStatus,
+        analysisProvider: commitmentLegalMatches.analysisProvider,
+        analysisModel: commitmentLegalMatches.analysisModel,
+        commitmentId: manifestoCommitments.id,
+        commitmentCode: manifestoCommitments.code,
+        commitmentSummary: manifestoCommitments.summary,
+        commitmentPolicyArea: manifestoCommitments.policyArea,
+        commitmentFulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+        partyId: parties.id,
+        partySlug: parties.slug,
+        partyShortName: parties.shortName,
+        partyColor: parties.colorHex,
+        boeId: legalActs.boeId,
+        boeTitle: legalActs.title,
+        boeRank: legalActs.rank,
+        boePublishedAt: legalActs.publishedAt,
+        boeSourceUrl: legalActs.sourceUrl,
+        boeXmlUrl: legalActs.xmlUrl,
+      })
+      .from(commitmentLegalMatches)
+      .innerJoin(
+        manifestoCommitments,
+        eq(commitmentLegalMatches.commitmentId, manifestoCommitments.id),
+      )
+      .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+      .innerJoin(legalActs, eq(commitmentLegalMatches.legalActId, legalActs.id))
+      .where(and(...approvedMatchConditions))
+      .orderBy(desc(legalActs.publishedAt), desc(commitmentLegalMatches.score));
+
+    const statusRowsByParty = new Map<number, typeof commitmentStatusRows>();
+    for (const r of commitmentStatusRows) {
+      const list = statusRowsByParty.get(r.partyId) ?? [];
+      list.push(r);
+      statusRowsByParty.set(r.partyId, list);
+    }
+
+    const areaRowsByParty = new Map<number, typeof commitmentAreaRows>();
+    for (const r of commitmentAreaRows) {
+      const list = areaRowsByParty.get(r.partyId) ?? [];
+      list.push(r);
+      areaRowsByParty.set(r.partyId, list);
+    }
+
+    const matchesByParty = new Map<number, typeof approvedMatches>();
+    for (const m of approvedMatches) {
+      const list = matchesByParty.get(m.partyId) ?? [];
+      list.push(m);
+      matchesByParty.set(m.partyId, list);
+    }
+
+    const activeGoverningSlugs = new Set(
+      selectedTerm
+        ? selectedTerm.governingPartySlugs
+        : allTerms.flatMap((t) => t.governingPartySlugs),
+    );
+
+    const byParty = partyRows
+      .map((party) => {
+        const pStatusRows = statusRowsByParty.get(party.id) ?? [];
+        const summary = buildFulfillmentStatusCounts(pStatusRows);
+        const highImportanceCount = pStatusRows.reduce((acc, r) => acc + r.highCount, 0);
+        const quoteVerifiedCount = pStatusRows.reduce((acc, r) => acc + r.quoteVerifiedCount, 0);
+        const pMatches = matchesByParty.get(party.id) ?? [];
+        const verifiedBoeQuotes = pMatches.filter((m) => m.boeQuoteStatus === 'verified').length;
+
+        const matchCountByArea = new Map<string, number>();
+        for (const m of pMatches) {
+          matchCountByArea.set(
+            m.commitmentPolicyArea,
+            (matchCountByArea.get(m.commitmentPolicyArea) ?? 0) + 1,
+          );
+        }
+
+        const byArea = (areaRowsByParty.get(party.id) ?? [])
+          .map((a) => ({
+            policyArea: a.policyArea,
+            total: a.total,
+            activeCount: a.activeCount,
+            approvedMatches: matchCountByArea.get(a.policyArea) ?? 0,
+          }))
+          .sort((a, b) => b.activeCount - a.activeCount || b.total - a.total);
+
+        return {
+          party: {
+            id: party.id,
+            slug: party.slug,
+            shortName: party.shortName,
+            fullName: party.fullName,
+            colorHex: party.colorHex,
+            seatsCongress29n: party.seatsCongress29n,
+            roleStatus: party.roleStatus,
+          },
+          isGoverningInTerm: activeGoverningSlugs.has(party.slug),
+          totalCommitments: summary.total,
+          highImportanceCount,
+          quoteVerifiedCount,
+          statusCounts: {
+            enacted: summary.enacted,
+            in_progress: summary.in_progress,
+            partial: summary.partial,
+            pending: summary.pending,
+            contradicted: summary.contradicted,
+            abandoned: summary.abandoned,
+          },
+          activeCount: summary.activeCount,
+          progressRatePct: summary.progressRatePct,
+          approvedBoeMatches: pMatches.length,
+          verifiedBoeQuotes,
+          byArea,
+        };
+      })
+      .filter((entry) => entry.totalCommitments > 0);
+
+    const globalSummary = buildFulfillmentStatusCounts(commitmentStatusRows);
+
+    return c.json({
+      terms: allTerms,
+      selectedTerm,
+      totals: {
+        commitmentsPublished: globalSummary.total,
+        activeCount: globalSummary.activeCount,
+        progressRatePct: globalSummary.progressRatePct,
+        statusCounts: {
+          enacted: globalSummary.enacted,
+          in_progress: globalSummary.in_progress,
+          partial: globalSummary.partial,
+          pending: globalSummary.pending,
+          contradicted: globalSummary.contradicted,
+          abandoned: globalSummary.abandoned,
+        },
+        approvedBoeMatches: approvedMatches.length,
+        verifiedBoeQuotes: approvedMatches.filter((m) => m.boeQuoteStatus === 'verified').length,
+        boeActsCount: boeWindowStats?.total ?? 0,
+        boeRelevantCount: boeWindowStats?.relevant ?? 0,
+      },
+      byParty,
+      recentApprovedMatches: approvedMatches.slice(0, 20),
+    });
   });
 
   app.get('/api/sources', async (c) => {

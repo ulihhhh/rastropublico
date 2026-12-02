@@ -480,3 +480,217 @@ export async function submitApproveByFilter(input: {
   }
   return (await res.json()) as { updatedCount: number };
 }
+
+export interface ComparePartySummary {
+  id: number;
+  slug: string;
+  shortName: string;
+  fullName: string;
+  colorHex: string;
+  seatsCongress29n: number;
+  publishedCount: number;
+  highCount?: number;
+}
+
+export interface CompareCommitmentItem {
+  id: number;
+  code: string;
+  policyArea: string;
+  actionType: string;
+  summary: string;
+  verbatimQuote: string;
+  pageNumber: number | null;
+  fulfillmentStatus: string;
+  relevanceScore: number;
+  importanceLevel: ImportanceLevel;
+  quoteVerificationStatus: QuoteVerificationStatus;
+  hasEmbedding: boolean;
+  approvedMatchesCount: number;
+}
+
+export interface CompareColumn {
+  party: ComparePartySummary;
+  totalMatching: number;
+  highCount: number;
+  commitments: CompareCommitmentItem[];
+}
+
+export interface CompareResponse {
+  availableParties: ComparePartySummary[];
+  selectedParties: string[];
+  areaBreakdown: Array<{
+    policyArea: string;
+    total: number;
+    countsByParty: Record<string, number>;
+  }>;
+  columns: CompareColumn[];
+}
+
+export interface SimilarCommitmentRow {
+  id: number;
+  code: string;
+  partySlug: string;
+  partyShortName: string;
+  partyColor: string;
+  policyArea: string;
+  actionType: string;
+  summary: string;
+  verbatimQuote: string;
+  pageNumber: number | null;
+  fulfillmentStatus: string;
+  importanceLevel: ImportanceLevel;
+  relevanceScore: number;
+  quoteVerificationStatus: QuoteVerificationStatus;
+  similarity: number;
+}
+
+export interface SimilarCommitmentsResponse {
+  source: {
+    id: number;
+    code: string;
+    partySlug: string;
+    partyShortName: string;
+    partyColor?: string;
+    policyArea: string;
+    summary: string;
+  };
+  embeddingModel: string | null;
+  data: SimilarCommitmentRow[];
+}
+
+export interface FulfillmentStatusCounts {
+  enacted: number;
+  in_progress: number;
+  partial: number;
+  pending: number;
+  contradicted: number;
+  abandoned: number;
+}
+
+export interface FulfillmentPartyRow {
+  party: {
+    id: number;
+    slug: string;
+    shortName: string;
+    fullName: string;
+    colorHex: string;
+    seatsCongress29n: number;
+    roleStatus: string;
+  };
+  isGoverningInTerm: boolean;
+  totalCommitments: number;
+  highImportanceCount: number;
+  quoteVerifiedCount: number;
+  statusCounts: FulfillmentStatusCounts;
+  activeCount: number;
+  progressRatePct: number;
+  approvedBoeMatches: number;
+  verifiedBoeQuotes: number;
+  byArea: Array<{
+    policyArea: string;
+    total: number;
+    activeCount: number;
+    approvedMatches: number;
+  }>;
+}
+
+export interface FulfillmentMatchEvidence {
+  id: number;
+  relationType: string;
+  score: string;
+  rationale: string;
+  boeArticle: string | null;
+  boeQuote: string | null;
+  boeQuoteStatus: BoeQuoteVerificationStatus;
+  analysisProvider: string | null;
+  analysisModel: string | null;
+  commitmentId: number;
+  commitmentCode: string;
+  commitmentSummary: string;
+  commitmentPolicyArea: string;
+  commitmentFulfillmentStatus: string;
+  partySlug: string;
+  partyShortName: string;
+  partyColor: string;
+  boeId: string;
+  boeTitle: string;
+  boeRank: string | null;
+  boePublishedAt: string;
+  boeSourceUrl: string;
+  boeXmlUrl: string | null;
+}
+
+export interface FulfillmentResponse {
+  terms: GovernmentTermRow[];
+  selectedTerm: GovernmentTermRow | null;
+  totals: {
+    commitmentsPublished: number;
+    activeCount: number;
+    progressRatePct: number;
+    statusCounts: FulfillmentStatusCounts;
+    approvedBoeMatches: number;
+    verifiedBoeQuotes: number;
+    boeActsCount: number;
+    boeRelevantCount: number;
+  };
+  byParty: FulfillmentPartyRow[];
+  recentApprovedMatches: FulfillmentMatchEvidence[];
+}
+
+export async function fetchCompare(filters: {
+  parties?: string[];
+  policyArea?: string;
+  actionType?: string;
+  importance?: string;
+  q?: string;
+  limitPerParty?: number;
+}): Promise<CompareResponse> {
+  const params = new URLSearchParams();
+  if (filters.parties && filters.parties.length > 0) {
+    params.set('parties', filters.parties.join(','));
+  }
+  if (filters.policyArea && filters.policyArea !== 'all') {
+    params.set('policyArea', filters.policyArea);
+  }
+  if (filters.actionType && filters.actionType !== 'all') {
+    params.set('actionType', filters.actionType);
+  }
+  if (filters.importance && filters.importance !== 'all') {
+    params.set('importance', filters.importance);
+  }
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.limitPerParty) params.set('limitPerParty', String(filters.limitPerParty));
+
+  const qs = params.toString();
+  const res = await fetch(`/api/compare${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar comparador (${res.status})`);
+  }
+  return (await res.json()) as CompareResponse;
+}
+
+export async function fetchSimilarCommitments(
+  id: number,
+  options: { limit?: number; minSimilarity?: number } = {},
+): Promise<SimilarCommitmentsResponse> {
+  const params = new URLSearchParams();
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.minSimilarity !== undefined) params.set('minSimilarity', String(options.minSimilarity));
+  const qs = params.toString();
+  const res = await fetch(`/api/commitments/${id}/similar${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al buscar propuestas afines (${res.status})`);
+  }
+  return (await res.json()) as SimilarCommitmentsResponse;
+}
+
+export async function fetchFulfillment(term?: string): Promise<FulfillmentResponse> {
+  const params = new URLSearchParams();
+  if (term && term !== 'all') params.set('term', term);
+  const qs = params.toString();
+  const res = await fetch(`/api/fulfillment${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar panel de cumplimiento (${res.status})`);
+  }
+  return (await res.json()) as FulfillmentResponse;
+}

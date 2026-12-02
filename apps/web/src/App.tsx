@@ -17,8 +17,18 @@ import {
   type QuoteVerificationStatus,
   type ReviewQueueItem,
 } from './api';
+import { CompareTab } from './CompareTab';
+import { FulfillmentTab } from './FulfillmentTab';
 
-type Tab = 'resumen' | 'programas' | 'compromisos' | 'boe' | 'fuentes' | 'cola';
+type Tab =
+  | 'resumen'
+  | 'programas'
+  | 'compromisos'
+  | 'comparador'
+  | 'cumplimiento'
+  | 'boe'
+  | 'fuentes'
+  | 'cola';
 
 const SOURCE_TYPE_LABEL: Record<string, string> = {
   official_primary: 'Fuente oficial primaria',
@@ -87,6 +97,15 @@ const RELATION_TYPE_LABELS: Record<string, string> = {
   partial: 'Cumplimiento parcial',
   contradicts: 'Contradice',
   related: 'Relacionado',
+};
+
+const FULFILLMENT_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+  enacted: { label: 'Cumplido', tone: 'ok' },
+  in_progress: { label: 'En curso', tone: 'ok' },
+  partial: { label: 'Parcial', tone: 'warn' },
+  contradicted: { label: 'Contradicho', tone: 'err' },
+  abandoned: { label: 'Abandonado', tone: 'err' },
+  pending: { label: 'Pendiente', tone: 'muted' },
 };
 
 const COMMITMENTS_PAGE_SIZE = 40;
@@ -986,6 +1005,8 @@ export function App() {
               ['resumen', 'Resumen 29-N'],
               ['programas', 'Programas'],
               ['compromisos', 'Compromisos'],
+              ['comparador', 'Comparador'],
+              ['cumplimiento', 'Cumplimiento'],
               ['boe', 'BOE'],
               ['fuentes', 'Fuentes oficiales'],
               [
@@ -2084,6 +2105,21 @@ export function App() {
                   </div>
                 )}
               </section>
+            )}
+
+            {tab === 'comparador' && (
+              <CompareTab
+                policyAreaLabels={POLICY_AREA_LABELS}
+                actionTypeLabels={ACTION_TYPE_LABELS}
+                fulfillmentLabels={FULFILLMENT_STATUS_LABELS}
+              />
+            )}
+
+            {tab === 'cumplimiento' && (
+              <FulfillmentTab
+                policyAreaLabels={POLICY_AREA_LABELS}
+                relationTypeLabels={RELATION_TYPE_LABELS}
+              />
             )}
           </>
         )}
