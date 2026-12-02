@@ -26,7 +26,7 @@ Monorepo TypeScript con npm workspaces:
 
 ## 3. Hoja de ruta por fases
 
-### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(cierre técnico completado; pendiente solo PDFs manuales y CERA)*
+### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(cierre técnico completado — 12/12 programas; pendiente solo CERA/investidura)*
 
 Objetivo: disponer de la infraestructura base, el archivo verificado de programas electorales y el primer flujo completo de extracción y curación humana.
 
@@ -39,10 +39,10 @@ Objetivo: disponer de la infraestructura base, el archivo verificado de programa
 - [x] Endpoints autenticados de curación (`POST /api/admin/review-queue/:id/decision` con `ADMIN_API_TOKEN` opcional) + consulta filtrable de compromisos (`GET /api/commitments`).
 - [x] Frontend React con 5 pestañas (*Resumen 29-N*, *Programas*, *Compromisos*, *Fuentes oficiales*, *Curación IA* interactiva con edición en línea, aprobación y rechazo).
 - [x] Suite inicial de tests unitarios (`npm test` con `node:test` en `api` y `workers`).
-- [ ] Completar manualmente los 6 PDFs aún sin enlace directo en web (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`).
-- [ ] Consolidar el escrutinio definitivo (voto CERA), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
+- [x] Completar los 6 PDFs restantes (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`): **12/12 programas archivados con `SHA-256` (1.109 págs.) y extraídos (5.758 compromisos totales, 99,24 % verificados literalmente en PDF)**.
+- [ ] Consolidar el escrutinio definitivo tras el voto CERA (escrutinio general LOREG desde el 4-dic), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
 
-### Fase 1 — Legislación (BOE) y seguimiento de promesas *(en curso)*
+### Fase 1 — Legislación (BOE) y seguimiento de promesas *(cierre técnico completado; pendiente solo cron en GitHub Actions cuando exista BD cloud)*
 
 Objetivo: conectar el día a día legislativo con los compromisos archivados en Fase 0.
 
@@ -56,8 +56,8 @@ Objetivo: conectar el día a día legislativo con los compromisos archivados en 
   - **Nivel 2 (fallback LLM agnóstico solo si no hay match determinista claro):** `packages/workers/src/ai/provider.ts` con `think`, `temperature` y `presencePenalty` configurables (compatible con Ollama, LM Studio `:1234/v1`, `spy.py` `:11435` y Gemini) y verificación literal obligatoria post-LLM contra el XML oficial.
   - **Baseline de referencia y benchmark local (`docs/boe/baseline-v1.json`, `docs/boe/BENCHMARKS.md`):** 23 cruces reales evaluados con Antigravity (**5/5 citas aprobadas del PSOE verificadas literalmente `sim=1`** y **18 descartes tipificados**) y job reproducible `benchmark-boe` ejecutado contra `gemma4:12b`, `qwen3.5:9b` y `granite4.2:8b` (Ronda 1 v1 + Ronda 2 v2 con normalización Zod y prompt jurídico v2). Ganador empírico para producción: **`gemma4:12b` (`--no-think`, `t=0.1`)** con **100 % citas XML verificadas**, **5/6 TP E2E** y **F1=0,889 (0 FP)** en el tramo real de Gobierno activo.
 - [x] Enriquecer el cruce semántico BOE ↔ `manifesto_commitments` con embeddings `pgvector` a 768 dims (`0006_embeddings_pgvector.sql`, `embedBatch` + `dimensions: 768`, worker por lotes `embed-records`, benchmark `embeddinggemma` vs `qwen3-embedding:4b` y motor híbrido calibrado en `match-boe` con `--mode=hybrid|lexical|semantic` y `--dry-run`).
-- [ ] Vistas públicas ampliadas en la web: comparador lado a lado entre partidos por área y panel de cumplimiento por partido.
-- [ ] Automatización gratuita del cron diario `ingest-boe` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.
+- [x] Vistas públicas ampliadas en API y Web: endpoints `/api/compare`, `/api/commitments/:id/similar` (`pgvector` HNSW) y `/api/fulfillment`, más pestañas **Comparador** (lado a lado hasta 4 partidos + matriz por áreas + propuestas afines semánticas) y **Cumplimiento** (panel agregado por partido, área y mandato con evidencia BOE verificada).
+- [ ] Automatización gratuita del cron diario `ingest-boe` + `embed-records` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.
 
 ### Fase 2 — Actividad parlamentaria (Congreso y Senado)
 

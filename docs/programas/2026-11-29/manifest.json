@@ -1,6 +1,6 @@
 {
   "election": "2026-11-29-generales",
-  "generatedAt": "2026-11-30T15:51:34.981Z",
+  "generatedAt": "2026-12-02T11:38:11.581Z",
   "documents": [
     {
       "partySlug": "pp",
@@ -12,7 +12,7 @@
       "sha256": "cea8f2a052278e51ad682d19444eb0e9089997adbde8df76babf7f236bb5ffbe",
       "fileSizeBytes": 12279932,
       "pageCount": 82,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:27:39.571Z"
     },
     {
@@ -25,7 +25,7 @@
       "sha256": "e9c8341339538b550641b6ddb1c3fdfeef7fda6a8a1a4be9e8d6a44cbc229bf5",
       "fileSizeBytes": 11983706,
       "pageCount": 114,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:26:14.958Z"
     },
     {
@@ -38,7 +38,7 @@
       "sha256": "065abf6720be2f7b19b8e911920c2ee2ce5c2059d0ae8bf09770bc790ed11b65",
       "fileSizeBytes": 14536418,
       "pageCount": 66,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:26:15.995Z"
     },
     {
@@ -47,12 +47,12 @@
       "title": "Pel país. Per la gent. Pel futur — Programa Electoral 29-N 2026",
       "officialUrl": null,
       "fallbackPageUrl": "https://www.esquerra.cat",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/erc-electoral_manifesto.pdf",
+      "sha256": "f0b6d8e0bf7fc6a75206ac4a6b0b7e0e31745b147fae86d341916562d6a433fd",
+      "fileSizeBytes": 300005,
+      "pageCount": 48,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.446Z"
     },
     {
       "partySlug": "frente-amplio",
@@ -64,7 +64,7 @@
       "sha256": "f0534f92cd10f13846268fb73769bee78418c6a67590aac7de3b279b83e6aa61",
       "fileSizeBytes": 1178304,
       "pageCount": 158,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:49:36.903Z"
     },
     {
@@ -73,12 +73,12 @@
       "title": "Posible Egin. Garantía y derechos — Programa Electoral 29-N 2026",
       "officialUrl": null,
       "fallbackPageUrl": "https://posibleegin.ehbildu.eus",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/eh-bildu-electoral_manifesto.pdf",
+      "sha256": "ceb655c9c8ebb036a15fa7829865d6e2d178525eb7db92629d702ac5e8d16047",
+      "fileSizeBytes": 571442,
+      "pageCount": 30,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.498Z"
     },
     {
       "partySlug": "junts",
@@ -90,7 +90,7 @@
       "sha256": "2f9649ca2ac8edd0fa403da22def6e54b69f5816919d26f7c43e42032eb5fd42",
       "fileSizeBytes": 1342616,
       "pageCount": 90,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:49:39.589Z"
     },
     {
@@ -99,12 +99,12 @@
       "title": "Programa Electoral 29-N 2026 — Adelante Andalucía",
       "officialUrl": null,
       "fallbackPageUrl": "https://adelanteandalucia.org",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/adelante-andalucia-electoral_manifesto.pdf",
+      "sha256": "cf888cbade7a7c56364bb5a63c79ffb9ccdb8aa44c9aec03b8645cb46bb034fa",
+      "fileSizeBytes": 2671923,
+      "pageCount": 307,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.508Z"
     },
     {
       "partySlug": "pnv",
@@ -112,12 +112,12 @@
       "title": "Euskadi zaindu. Defendemos Euskadi — Programa Electoral 29-N 2026",
       "officialUrl": null,
       "fallbackPageUrl": "https://www.eaj-pnv.eus",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/pnv-electoral_manifesto.pdf",
+      "sha256": "5af7a5b6f67c26bad87ef6c3ca01ae38aa1f1d7d9029efb32fc52482de0c1314",
+      "fileSizeBytes": 509986,
+      "pageCount": 43,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.521Z"
     },
     {
       "partySlug": "compromis",
@@ -125,12 +125,12 @@
       "title": "Programa Electoral 29-N 2026 — Compromís - Front Valencià",
       "officialUrl": null,
       "fallbackPageUrl": "https://compromis.net",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/compromis-electoral_manifesto.pdf",
+      "sha256": "b62b06d43821397fbf7d6f65f992e13e44087c9e042808fbbc171b3f83ff212b",
+      "fileSizeBytes": 4503080,
+      "pageCount": 57,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.525Z"
     },
     {
       "partySlug": "bng",
@@ -138,12 +138,12 @@
       "title": "Programa Electoral 29-N 2026 — Bloque Nacionalista Galego",
       "officialUrl": null,
       "fallbackPageUrl": "https://bng.gal",
-      "localRelPath": null,
-      "sha256": null,
-      "fileSizeBytes": null,
-      "pageCount": null,
-      "status": "needs_manual_pdf",
-      "downloadedAt": null
+      "localRelPath": "docs/programas/2026-11-29/bng-electoral_manifesto.pdf",
+      "sha256": "1ab47bae90bd6de4be2cd42e1999c635757359ef9789a6c402ba7d64d9530432",
+      "fileSizeBytes": 1441156,
+      "pageCount": 91,
+      "status": "archived",
+      "downloadedAt": "2026-12-02T11:38:11.529Z"
     },
     {
       "partySlug": "cc",
@@ -155,7 +155,7 @@
       "sha256": "3c40c0a6e38d8dd80ae1061d94b614f4e3f1b6492ec8c801834fb497f337044e",
       "fileSizeBytes": 69215587,
       "pageCount": 23,
-      "status": "archived",
+      "status": "extracted",
       "downloadedAt": "2026-11-30T15:49:49.419Z"
     }
   ]

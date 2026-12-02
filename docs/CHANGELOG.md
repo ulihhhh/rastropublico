@@ -7,6 +7,15 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Cierre completo de programas electorales del 29-N (12/12 archivados y extraídos):**
+  - Archivados con `SHA-256` y conteo de páginas (`archive-manifestos`) los 6 PDFs restantes: **ERC** (48 págs., 233 compromisos), **EH Bildu** (30 págs., 193), **Adelante Andalucía** (307 págs., 1.435), **PNV** (43 págs., 222), **Compromís** (57 págs., 500) y **BNG** (91 págs., 403), alcanzando **12/12 programas (1.109 páginas, cobertura efectiva de 350/350 escaños)**.
+  - Dataset completo actualizado en `docs/programas/2026-11-29/commitments-29n-draft.json` e importado con `import-commitments` + `verify-quotes --fix-pages`: **2.986 nuevos compromisos** en `ai_review_queue` (**2.956/2.986 — 99,00 % verificados literalmente contra sus PDFs**; global 12 partidos: **5.758 compromisos, 5.714 verificados — 99,24 %**).
+- **Cierre técnico de Fase 1 — Comparador entre partidos (con vecinos `pgvector`) y panel de cumplimiento por legislatura:**
+  - Nuevos endpoints públicos en `apps/api/src/app.ts` (+4 tests unitarios en `apps/api/src/app.test.ts`; total: **45 tests pasando**):
+    - `GET /api/compare`: comparación lado a lado de hasta 4 partidos por área temática, acción, relevancia y búsqueda, con matriz agregada de peso por las 17 áreas.
+    - `GET /api/commitments/:id/similar`: búsqueda en milisegundos de propuestas afines en otros partidos (incluido puente catalán ↔ español) usando el índice HNSW de `pgvector` (`<=>`).
+    - `GET /api/fulfillment`: panel agregado por partido, estado de cumplimiento, área y mandato de Gobierno (`government_terms`) junto a la evidencia BOE verificada en XML.
+  - Nuevas pestañas **Comparador** (`apps/web/src/CompareTab.tsx`) y **Cumplimiento** (`apps/web/src/FulfillmentTab.tsx`) integradas en `apps/web/src/App.tsx` (8 pestañas totales).
 - **Embeddings locales `pgvector` (768 dims) y motor híbrido en `match-boe`:**
   - Esquema y migración `packages/db/migrations/0006_embeddings_pgvector.sql`: añadidas `embedding` (`vector(768)`) a `legal_acts`, `embedding_model` a `manifesto_commitments` y `legal_acts` (para impedir mezclas de espacios vectoriales distintos) e índices HNSW `vector_cosine_ops`.
   - Capa IA (`packages/workers/src/ai/provider.ts`, `types.ts`): nuevo `embedBatch`, soporte explícito de `dimensions: 768` (compatible con modelos Matryoshka como `qwen3-embedding:4b` y nativos como `embeddinggemma`), truncado/normalización L2 segura (`normalizeEmbeddingVector`) y configuración `AI_EMBEDDING_MODEL="embeddinggemma"` / `AI_EMBEDDING_DIMENSIONS="768"` en `.env.example`.
@@ -65,10 +74,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
   - Columna de páginas en la pestaña **Programas**.
 - **Suite inicial de tests unitarios** (`npm test` con `node:test`): 12 tests cubriendo validación de decisiones, autenticación admin, detección de enlaces PDF, troceado de páginas, deduplicación y validación de esquemas.
 
-### Planificado (Fase 1)
-- Ingesta diaria de disposiciones del BOE hacia `legal_acts` y clasificación asistida por IA (`boe_classification`).
-- Cruce semántico BOE ↔ `manifesto_commitments` mediante `pgvector` (`commitment_match`).
-- Completar manualmente los 6 PDFs aún sin enlace directo en web (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`).
+### Planificado (Fase 2 y operación)
+- Ingesta de actividad parlamentaria (Congreso y Senado: iniciativas, enmiendas y votaciones nominales).
+- Consolidación del escrutinio definitivo tras el voto CERA (a partir del 4-dic) y pactos de investidura/coalición.
+- Automatización gratuita en GitHub Actions (CI + cron diario `ingest-boe` + `embed-records` + `match-boe` + `verify-boe-quotes` Nivel 1) cuando exista PostgreSQL cloud.
 
 ## [0.1.0] - 2026-11-30
 
