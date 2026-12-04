@@ -39,7 +39,7 @@ Objetivo: disponer de la infraestructura base, el archivo verificado de programa
 - [x] Endpoints autenticados de curación (`POST /api/admin/review-queue/:id/decision` con `ADMIN_API_TOKEN` opcional) + consulta filtrable de compromisos (`GET /api/commitments`).
 - [x] Frontend React con 5 pestañas (*Resumen 29-N*, *Programas*, *Compromisos*, *Fuentes oficiales*, *Curación IA* interactiva con edición en línea, aprobación y rechazo).
 - [x] Suite inicial de tests unitarios (`npm test` con `node:test` en `api` y `workers`).
-- [x] Completar los 6 PDFs restantes (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`): **12/12 programas archivados con `SHA-256` (1.109 págs.) y extraídos (5.758 compromisos totales, 99,24 % verificados literalmente en PDF)**.
+- [x] Completar los 6 PDFs restantes (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`): **12/12 programas archivados con `SHA-256` (1.109 págs.) y extraídos (5.758 compromisos totales, 99,24 % verificados literalmente en PDF; 100 % aprobados/publicados e indexados en `pgvector`)**.
 - [ ] Consolidar el escrutinio definitivo tras el voto CERA (escrutinio general LOREG desde el 4-dic), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
 
 ### Fase 1 — Legislación (BOE) y seguimiento de promesas *(cierre técnico completado; pendiente solo cron en GitHub Actions cuando exista BD cloud)*
@@ -59,7 +59,35 @@ Objetivo: conectar el día a día legislativo con los compromisos archivados en 
 - [x] Vistas públicas ampliadas en API y Web: endpoints `/api/compare`, `/api/commitments/:id/similar` (`pgvector` HNSW) y `/api/fulfillment`, más pestañas **Comparador** (lado a lado hasta 4 partidos + matriz por áreas + propuestas afines semánticas) y **Cumplimiento** (panel agregado por partido, área y mandato con evidencia BOE verificada).
 - [ ] Automatización gratuita del cron diario `ingest-boe` + `embed-records` + `match-boe` en GitHub Actions cuando exista PostgreSQL en producción.
 
-### Fase 2 — Actividad parlamentaria (Congreso y Senado)
+### Fase 1.5 — Casos en seguimiento, entidades y entrada manual asistida *(implementada)*
+
+Objetivo: cubrir decisiones políticas y zonas opacas (contratos clasificados, directrices internas, cobertura periodística plural) separando estrictamente evidencia oficial primaria y contexto de prensa, y estrenando `organizations` con anclas oficiales verificables para Fases 2 y 3.
+
+- [x] Esquema y migración `0007_phase15_cases_and_news.sql`: `tracked_cases`, `case_events` (con `entry_kind`, `verification_tier`, `additional_sources` y `official_anchors` tipados) y `case_links`, con índices HNSW `pgvector` (768 dims).
+- [x] Catálogo plural de agencias y medios en `sources` (`press_agency` / `media`), separado visual y semánticamente de las fuentes oficiales primarias.
+- [x] Workers CLI (`intake-news`, `import-case`, `verify-boe-anchors`): verificación en vivo de anuncios BOE Sección V (`BOE-B-*`) contra XML oficial AEBOE (`SHA-256`), metadatos públicos sin copiar texto de *paywall*, enriquecimiento opcional `gemma4:12b` y cruce contextual `pgvector` (`embeddinggemma`) contra compromisos del 29-N.
+- [x] Endpoints API (`/api/cases`, `/api/cases/:slug`, `/api/organizations`, `/api/admin/cases/verify-boe`, `/api/admin/cases/intake`) + soporte de `news_linking` en `ai_review_queue` sin alterar nunca `fulfillment_status`.
+- [x] Pestaña web **Casos / Radar** con cronología mixta, formulario rápido de entrada manual asistida + botón *Verificar en AEBOE*, y caso piloto real **Palantir – Defensa (`palantir-defensa-sifas`)** con `BOE-B-2022-38392` y `BOE-B-2023-33369` verificados contra XML oficial.
+
+### Fase 1.6 — Comparecencias, Declaraciones Públicas y Radar de Prensa *(operativa)*
+
+Objetivo: monitorizar ruedas de prensa, comparecencias institucionales y entrevistas políticas desde la semana postelectoral del 29-N (gobierno saliente, bloque de investidura/coalición y oposición), verificar citas literales sobre fuente primaria y contrastarlas semánticamente con los programas electorales **sin alterar nunca `fulfillment_status`**.
+
+- [x] **Ampliación del catálogo plural de fuentes (`sources` en `seed.ts`) en 4 bloques (56 fuentes totales):** La Moncloa + RTVE (`official_primary`), los 13 canales/salas de prensa de partidos (`party_official`), Servimedia (`press_agency`) y bloque plural de radios/TV/diarios de entrevistas (`media`).
+- [x] **Modelo de datos dedicado (migración `0008_phase16_public_statements.sql`):** tablas `public_statements` (con `statement_kind`, `verification_tier`, `quote_verification_status`, `url_status`, `media_url`, `media_timestamp_sec`, `transcript_sha256` e índice HNSW `pgvector` 768 dims) y `statement_commitment_links` (`reaffirms | softens | contradicts_rhetoric | clarifies | contextual`), sin alterar jamás `manifesto_commitments.fulfillment_status` y pasando por `ai_review_queue` (`statement_contrast`).
+- [x] **Workers CLI a coste 0 €:** núcleo determinista testeado (`statements-core.ts`, 11 tests), `radar-press` (RSS Moncloa + autodescubrimiento `--discover` de RSS/YouTube + Google News por ventana `--days`), `analyze-statement` (transcripción VTT/SRT/HTML/YouTube con `SHA-256`, verificación literal determinista y contraste semántico `pgvector` + `--use-llm` opcional) e `import-statements` (dossier inicial de 17 pistas post-29N en `docs/declaraciones/semana-postelectoral-2026-11-29.json` con 23 contrastes propuestos en cola).
+- [x] **API y pestaña dedicada en la web:** endpoints `/api/statements`, `/api/statements/:id`, `/api/admin/statements/intake` y `/api/admin/statements/:id/decision` (6 tests), soporte completo de `statement_contrast` en *Curación IA*, y nueva pestaña independiente **Comparecencias** (`StatementsTab.tsx`).
+
+### Fase 1.7 — Indicadores Técnicos y Evolución del País *(operativa)*
+
+Objetivo: construir el motor reutilizable de series temporales oficiales y congelar la **foto de salida socioeconómica de España al inicio de la XVI Legislatura (29-N 2026)** para seguir su evolución a lo largo de los distintos mandatos de Gobierno (`government_terms`).
+
+- [x] **Catálogo de fuentes estadísticas en `sources` (62 fuentes totales):** añadidos **INE** (`ine`), **Seguridad Social / TGSS** (`seguridad-social`), **MIVAU** (`mivau`), **Eurostat** (`eurostat`), **BCE** (`bce`) y **RTVE Prensa / Kantar-Barlovento / CNMC** (`rtve-audiencias`, claramente diferenciada con `isIndustryMetric = true`).
+- [x] **Modelo de series temporales (migración `0009_phase17_indicators.sql`):** tablas `indicator_definitions` y `indicator_observations` con variación interanual automática (`yoy_change`), cruce temporal con `government_terms` y línea base del 29-N (`2026-11-29`).
+- [x] **Workers `ingest-indicators` e `import-indicators` (coste 0 €):** núcleo determinista testeado (`indicators-core.ts`, 5 tests), ingesta automática desde APIs JSON abiertas sin clave (**288 observaciones reales 2018–2026**: INE EPA `EPA453100`, INE IPC `IPC251856`, Eurostat/INE PIB volumen `namq_10_gdp`, Eurostat/IGAE déficit `gov_10dd_edpt1`, Eurostat/IGAE presión fiscal `gov_10a_taxag`, Eurostat/BCE prima de riesgo ES–DE `irt_lt_mcby_m`) más importación verificada de boletines (`docs/indicadores/series-boletines-29n.json`: TGSS afiliación media, MIVAU €/m² y audiencia mensual La 1 RTVE; **294 observaciones totales**).
+- [x] **API y pestaña dedicada en la web:** endpoints `/api/indicators`, `/api/indicators/:slug/series` y `/api/admin/indicators/:slug/observations` (3 tests en `indicators.test.ts`), y nueva pestaña independiente **Indicadores** (`IndicatorsTab.tsx`) con tarjetas KPI, sparklines SVG, gráfica interactiva con bandas de mandatos (`government_terms`) y línea del 29-N, más formulario de alta/actualización manual.
+
+### Fase 2 — Actividad parlamentaria (Congreso y Senado) *(a partir de la constitución de las Cortes del 23-dic y arranque de la XVI Legislatura)*
 
 Objetivo: contrastar lo prometido con lo impulsado y votado en las Cortes Generales.
 
@@ -79,20 +107,20 @@ Objetivo: seguir el destino del dinero público y vincular adjudicatarios y bene
 
 ### Fase 4 — Cuentas públicas, empresas estratégicas y conflictos de interés
 
-Objetivo: ofrecer contexto fiscal, societario y de gobernanza.
+Objetivo: ofrecer contexto fiscal detallado, societario y de gobernanza ampliando el motor de series temporales (`indicator_definitions` / `indicator_observations`) estrenado en la Fase 1.7.
 
-- [ ] Series oficiales de ejecución presupuestaria, déficit, recaudación y deuda (IGAE/INVENTE, AEAT, Banco de España, AIReF).
+- [ ] Series detalladas de ejecución presupuestaria mensual por partidas, recaudación por figura tributaria y deuda pública PDE (IGAE/INVENTE, AEAT, Banco de España, AIReF).
 - [ ] Mapa de participaciones estatales y grandes cotizadas: SEPI (`isStateOwned`), IBEX 35 (`isIbex35`, `bmeTicker`) y hechos relevantes/participaciones de la CNMV.
 - [ ] Informes de fiscalización del Tribunal de Cuentas (partidos, fundaciones y sector público).
 - [ ] Resoluciones de la Oficina de Conflictos de Intereses (OCI) sobre compatibilidades y puertas giratorias.
 
-### Fase 5 — Eje Estado ↔ CCAA y contexto informativo
+### Fase 5 — Eje Estado ↔ CCAA y consolidación informativa
 
-Objetivo: completar la foto territorial e incorporar contexto periodístico claramente separado de las fuentes primarias.
+Objetivo: completar la foto territorial e integrar contexto demoscópico y consolidación transversal de vistas (casos, comparecencias e indicadores).
 
 - [ ] Recursos de inconstitucionalidad y conflictos positivos de competencias ante el Tribunal Constitucional.
-- [ ] Series de opinión y coyuntura del CIS.
-- [ ] Vinculación contextual con agencias y prensa (`news_linking`), siempre diferenciada visualmente de las fuentes oficiales primarias.
+- [ ] Series de opinión y coyuntura del CIS (sobre el motor de series temporales de Fase 1.7).
+- [ ] Consolidación avanzada de `news_linking` y revisión de arquitectura de navegación (valorar agrupación de pestañas entre Casos, Comparecencias y Contexto informativo).
 
 ---
 

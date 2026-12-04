@@ -8,7 +8,13 @@ import { runBenchmarkEmbeddings } from './jobs/benchmark-embeddings.js';
 import { runEmbedRecords } from './jobs/embed-records.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
+import { runImportIndicators, runIngestIndicators } from './jobs/ingest-indicators.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
+import { runImportCase, runIntakeNews, runVerifyBoeAnchors } from './jobs/intake-news.js';
+import { runAnalyzeStatement } from './jobs/analyze-statement.js';
+import { runDedupStatements } from './jobs/dedup-statements.js';
+import { runImportStatements } from './jobs/import-statements.js';
+import { runDiscoverFeeds, runRadarPress } from './jobs/radar-press.js';
 import { runMatchBoe, type MatchBoeMode } from './jobs/match-boe.js';
 import { runScoreCommitments } from './jobs/score-commitments.js';
 import { runImportBoeAnalysis, runVerifyBoeQuotes } from './jobs/verify-boe-quotes.js';
@@ -317,9 +323,200 @@ async function main() {
       });
       break;
     }
+    case 'intake-news': {
+      const url = args.find((a) => a.startsWith('--url='))?.slice('--url='.length).trim();
+      if (!url) {
+        throw new Error(
+          'Uso: npm run worker -- intake-news --url=<url> [--title="..."] [--summary="..."] [--case=<slug>] [--boe=BOE-B-...] [--use-llm]',
+        );
+      }
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const splitCsv = (val: string | undefined) =>
+        val
+          ? val
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined;
+      const minSimRaw = getArg('--min-similarity=');
+      const maxCommitmentsRaw = getArg('--max-commitments=');
+      const think = args.includes('--think')
+        ? true
+        : args.includes('--no-think')
+          ? false
+          : undefined;
+
+      await runIntakeNews({
+        url,
+        title: getArg('--title='),
+        summary: getArg('--summary='),
+        eventDate: getArg('--date='),
+        caseSlug: getArg('--case='),
+        caseTitle: getArg('--case-title='),
+        caseSummary: getArg('--case-summary='),
+        policyArea: getArg('--area='),
+        caseStatus: getArg('--case-status=') as
+          | 'monitoring'
+          | 'active'
+          | 'resolved'
+          | 'archived'
+          | undefined,
+        nextMilestoneAt: getArg('--next-milestone-at='),
+        nextMilestoneLabel: getArg('--next-milestone-label='),
+        entryKind: getArg('--kind=') as 'official_record' | 'press_report' | undefined,
+        verificationTier: getArg('--tier=') as
+          | 'primary_official'
+          | 'corroborated_official'
+          | 'press_only'
+          | 'classified_no_public_record'
+          | undefined,
+        sourceSlugOrName: getArg('--source='),
+        author: getArg('--author='),
+        boeIds: splitCsv(getArg('--boe=')),
+        expedientes: splitCsv(getArg('--expediente=')),
+        orgSpecs: splitCsv(getArg('--org=')),
+        partySlugs: splitCsv(getArg('--party=')),
+        useLlm: args.includes('--use-llm'),
+        provider: getArg('--provider=') as AIProviderKind | undefined,
+        model: getArg('--model='),
+        embeddingModel: getArg('--embedding-model='),
+        baseUrl: getArg('--base-url='),
+        think,
+        skipEmbeddings: args.includes('--skip-embeddings'),
+        skipFetchMeta: args.includes('--skip-fetch-meta'),
+        skipAeboeVerify: args.includes('--skip-aeboe-verify'),
+        autoPublish: args.includes('--auto-publish'),
+        minSimilarity: minSimRaw ? Number(minSimRaw) : undefined,
+        maxSuggestedCommitments: maxCommitmentsRaw ? Number(maxCommitmentsRaw) : undefined,
+      });
+      break;
+    }
+    case 'import-case': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error(
+          'Uso: npm run worker -- import-case --file=<ruta.json> [--publish] [--skip-embeddings] [--skip-aeboe-verify]',
+        );
+      }
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const minSimRaw = getArg('--min-similarity=');
+      await runImportCase({
+        filePath: fileArg,
+        publish: args.includes('--publish'),
+        skipEmbeddings: args.includes('--skip-embeddings'),
+        skipAeboeVerify: args.includes('--skip-aeboe-verify'),
+        provider: getArg('--provider=') as AIProviderKind | undefined,
+        embeddingModel: getArg('--embedding-model='),
+        baseUrl: getArg('--base-url='),
+        minSimilarity: minSimRaw ? Number(minSimRaw) : undefined,
+      });
+      break;
+    }
+    case 'verify-boe-anchors': {
+      const caseSlug = args.find((a) => a.startsWith('--case='))?.slice('--case='.length).trim();
+      await runVerifyBoeAnchors({
+        caseSlug,
+        refreshXml: args.includes('--refresh-xml'),
+      });
+      break;
+    }
+    case 'radar-press': {
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const daysRaw = getArg('--days=');
+      const limitRaw = getArg('--limit=');
+      const feedsRaw = getArg('--feed=');
+      if (args.includes('--discover-only')) {
+        await runDiscoverFeeds();
+        break;
+      }
+      await runRadarPress({
+        days: daysRaw ? Number(daysRaw) : undefined,
+        feedIds: feedsRaw ? feedsRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        discover: args.includes('--discover'),
+        dryRun: args.includes('--dry-run'),
+        includeAll: args.includes('--include-all'),
+        skipGoogleNews: args.includes('--skip-google-news'),
+        limitPerFeed: limitRaw ? Number(limitRaw) : undefined,
+      });
+      break;
+    }
+    case 'analyze-statement': {
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const idRaw = getArg('--statement=');
+      const minSimRaw = getArg('--min-similarity=');
+      const maxLinksRaw = getArg('--max-links=');
+      const think = args.includes('--think') ? true : args.includes('--no-think') ? false : undefined;
+      await runAnalyzeStatement({
+        statementId: idRaw ? Number(idRaw) : undefined,
+        all: args.includes('--all'),
+        contrastOnly: args.includes('--contrast-only'),
+        transcriptFile: getArg('--transcript-file='),
+        transcriptUrl: getArg('--transcript-url='),
+        youtubeUrl: getArg('--youtube='),
+        quote: getArg('--quote='),
+        useLlm: args.includes('--use-llm'),
+        provider: getArg('--provider=') as AIProviderKind | undefined,
+        model: getArg('--model='),
+        embeddingModel: getArg('--embedding-model='),
+        baseUrl: getArg('--base-url='),
+        think,
+        minSimilarity: minSimRaw ? Number(minSimRaw) : undefined,
+        maxLinks: maxLinksRaw ? Number(maxLinksRaw) : undefined,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'dedup-statements': {
+      await runDedupStatements({ dryRun: args.includes('--dry-run') });
+      break;
+    }
+    case 'ingest-indicators': {
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const slugsRaw = getArg('--slug=');
+      const sinceRaw = getArg('--since=');
+      await runIngestIndicators({
+        slugs: slugsRaw ? slugsRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        sinceYear: sinceRaw ? Number(sinceRaw) : undefined,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'import-indicators': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-indicators --file=<ruta.json> [--dry-run]');
+      }
+      await runImportIndicators({
+        filePath: fileArg,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'import-statements': {
+      const getArg = (prefix: string) =>
+        args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const fileArg = getArg('--file=');
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-statements --file=<ruta.json> [--publish] [--skip-embeddings]');
+      }
+      await runImportStatements({
+        filePath: fileArg,
+        publish: args.includes('--publish'),
+        skipEmbeddings: args.includes('--skip-embeddings'),
+        provider: getArg('--provider=') as AIProviderKind | undefined,
+        embeddingModel: getArg('--embedding-model='),
+        baseUrl: getArg('--base-url='),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
-      console.log('Jobs disponibles (Fase 0 y Fase 1):');
+      console.log('Jobs disponibles (Fase 0, Fase 1, Fase 1.5 y Fase 1.6):');
       console.log(
         '  archive-manifestos   Descarga/indexa PDFs de programas 29-N, cuenta páginas y calcula SHA-256',
       );
@@ -355,6 +552,33 @@ async function main() {
       );
       console.log(
         '  benchmark-boe        Evalúa modelos locales (solo lectura BD) contra docs/boe/baseline-v1.json ([--model=...] [--think|--no-think] [--out=...])',
+      );
+      console.log(
+        '  intake-news          Entrada manual asistida de noticias o hitos oficiales (--url=... [--case=...] [--boe=BOE-B-...] [--use-llm])',
+      );
+      console.log(
+        '  import-case          Importa un dossier de caso en JSON verificando anclas BOE-B-* contra AEBOE (--file=... [--publish])',
+      );
+      console.log(
+        '  verify-boe-anchors   Verifica o refresca anclas BOE-B-*/BOE-A-* de casos existentes contra XML oficial AEBOE ([--case=...])',
+      );
+      console.log(
+        '  radar-press          Radar de comparecencias: RSS Moncloa + feeds descubiertos + Google News ([--days=7] [--discover|--discover-only] [--feed=id,id] [--dry-run] [--include-all])',
+      );
+      console.log(
+        '  analyze-statement    Verifica citas literales contra una transcripción y propone contrastes con compromisos (--statement=<id> [--transcript-file=|--transcript-url=|--youtube=] [--quote=...|--use-llm] | --all/--contrast-only)',
+      );
+      console.log(
+        '  dedup-statements     Corrige atribución de oradores y agrupa duplicados temáticos en additional_sources priorizando fuentes más fiables ([--dry-run])',
+      );
+      console.log(
+        '  ingest-indicators    Ingiere series oficiales gratuitas (INE EPA/IPC, Eurostat PIB/déficit/presión fiscal/prima de riesgo) ([--slug=...] [--since=2018] [--dry-run])',
+      );
+      console.log(
+        '  import-indicators    Importa observaciones verificadas desde JSON (TGSS, MIVAU, audiencias RTVE) (--file=... [--dry-run])',
+      );
+      console.log(
+        '  import-statements    Importa un dossier JSON de declaraciones como draft_ai verificando duplicados (--file=... [--publish] [--skip-embeddings])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',

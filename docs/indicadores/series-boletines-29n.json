@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "title": "Observaciones verificadas de boletines oficiales y métricas de audiencia — Línea base 29-N 2026",
+    "updatedAt": "2026-12-04",
+    "note": "Series complementarias a las 6 ingeridas por API JSON directa (INE/Eurostat). Todas las cifras proceden de notas oficiales TGSS, MIVAU y Barlovento/RTVE Prensa; se pueden ampliar desde la pestaña Indicadores o con import-indicators."
+  },
+  "series": [
+    {
+      "slug": "cotizantes-ss",
+      "observations": [
+        {
+          "periodKey": "2025-11",
+          "value": 21.8252,
+          "isProvisional": false,
+          "sourceUrl": "https://www.seg-social.es",
+          "notes": "21.825.234 afiliados medios (referencia interanual del balance TGSS de noviembre 2026)"
+        },
+        {
+          "periodKey": "2026-10",
+          "value": 22.6242,
+          "isProvisional": false,
+          "sourceUrl": "https://www.seg-social.es",
+          "notes": "22.624.165 afiliados medios (serie original TGSS)"
+        },
+        {
+          "periodKey": "2026-11",
+          "value": 22.6131,
+          "isProvisional": false,
+          "sourceUrl": "https://www.seg-social.es",
+          "notes": "22.613.129 afiliados medios en serie original (+787.895 interanual, +3,6 %; desestacionalizada: 22.619.211)"
+        }
+      ]
+    },
+    {
+      "slug": "precio-vivienda-m2",
+      "observations": [
+        {
+          "periodKey": "2025-Q4",
+          "value": 2230.0,
+          "isProvisional": false,
+          "sourceUrl": "https://www.mivau.gob.es",
+          "notes": "Valor tasado medio vivienda libre en España (MIVAU — Observatorio de Vivienda y Suelo)"
+        },
+        {
+          "periodKey": "2026-Q2",
+          "value": 2355.0,
+          "isProvisional": false,
+          "sourceUrl": "https://www.mivau.gob.es",
+          "notes": "Valor tasado medio vivienda libre en España (+12,5 % interanual; MIVAU)"
+        }
+      ]
+    },
+    {
+      "slug": "audiencia-rtve",
+      "observations": [
+        {
+          "periodKey": "2026-11",
+          "value": 12.7,
+          "isProvisional": false,
+          "sourceUrl": "https://www.rtve.es/rtve/",
+          "notes": "Cuota media mensual de La 1 en noviembre 2026 (mejor noviembre en 15 años; Barlovento / Kantar / RTVE Prensa)"
+        }
+      ]
+    }
+  ]
+}

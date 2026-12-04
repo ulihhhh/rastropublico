@@ -1,6 +1,6 @@
 # Rastro Público
 
-Observatorio cívico y base de conocimiento en TypeScript sobre programas electorales, legislación (BOE), actividad parlamentaria (Congreso/Senado), contratación pública (PLACSP), subvenciones (BDNS), cuentas públicas, empresas (SEPI/IBEX 35) y eje Estado ↔ CCAA en España.
+Observatorio cívico y base de conocimiento en TypeScript sobre programas electorales, legislación (BOE), casos en seguimiento, comparecencias públicas, indicadores socioeconómicos del país, actividad parlamentaria (Congreso/Senado), contratación pública (PLACSP), subvenciones (BDNS), cuentas públicas, empresas (SEPI/IBEX 35) y eje Estado ↔ CCAA en España.
 
 ## Stack
 
@@ -55,6 +55,15 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- import-boe-analysis --file=docs/boe/baseline-v1.json` — importa un análisis BOE verificando siempre cada cita literalmente contra el XML oficial
 - `npm run worker -- benchmark-boe --provider=ollama --model=gemma4:12b --no-think --unload` — evalúa un modelo local generativo (solo lectura BD) contra los 23 casos de `docs/boe/baseline-v1.json`
 - `npm run worker -- benchmark-embeddings --provider=ollama --model=embeddinggemma --dimensions=768 --unload` — compara modelos de embeddings (`embeddinggemma`, `qwen3-embedding:4b`) en separación y retrieval PSOE sin modificar BD
+- `npm run worker -- intake-news --url=<url> [--case=<slug>] [--boe=BOE-B-...] [--use-llm]` — entrada manual asistida de hitos oficiales o noticias con verificación AEBOE y enlace semántico `pgvector`
+- `npm run worker -- import-case --file=docs/casos/palantir-defensa.json --publish` — importa un dossier de caso en JSON verificando anclas `BOE-B-*` contra AEBOE
+- `npm run worker -- verify-boe-anchors [--case=<slug>]` — verifica o refresca anclas `BOE-B-*`/`BOE-A-*` de casos existentes contra el XML oficial de AEBOE
+- `npm run worker -- radar-press [--days=7] [--discover] [--dry-run]` — rastrea comparecencias vía RSS (La Moncloa, feeds descubiertos de partidos/YouTube, Google News) y guarda pistas en `draft_ai`
+- `npm run worker -- import-statements --file=docs/declaraciones/semana-postelectoral-2026-11-29.json` — importa un dossier JSON de declaraciones con embeddings `pgvector`
+- `npm run worker -- analyze-statement --all --contrast-only [--use-llm]` — verifica citas contra transcripción (`--transcript-file`/`--transcript-url`/`--youtube`) y propone contrastes discursivos `pgvector` en `ai_review_queue`
+- `npm run worker -- dedup-statements [--dry-run]` — corrige atribución de oradores y agrupa duplicados temáticos en `additional_sources` priorizando fuentes más fiables
+- `npm run worker -- ingest-indicators [--since=2018] [--slug=...] [--dry-run]` — ingiere series oficiales gratuitas (INE EPA/IPC, Eurostat/INE PIB, déficit, presión fiscal y prima de riesgo ES–DE)
+- `npm run worker -- import-indicators --file=docs/indicadores/series-boletines-29n.json` — importa observaciones verificadas desde JSON (TGSS, MIVAU, audiencias RTVE)
 
 ## Documentación
 

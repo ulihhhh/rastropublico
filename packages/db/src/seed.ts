@@ -1,4 +1,12 @@
-import { db, governmentTerms, manifestoDocuments, parties, pool, sources } from './index.js';
+import {
+  db,
+  governmentTerms,
+  indicatorDefinitions,
+  manifestoDocuments,
+  parties,
+  pool,
+  sources,
+} from './index.js';
 
 const OFFICIAL_SOURCES = [
   {
@@ -105,6 +113,349 @@ const OFFICIAL_SOURCES = [
     sourceType: 'official_primary',
     baseUrl: 'https://www.cis.es',
     description: 'Barómetros oficiales e indicadores de opinión sobre modelo territorial y coyuntura.',
+  },
+  // Agencias y medios de contexto informativo (siempre separados visual y semánticamente de las fuentes oficiales primarias)
+  {
+    slug: 'efe',
+    name: 'Agencia EFE',
+    sourceType: 'press_agency',
+    baseUrl: 'https://efe.com',
+    description: 'Agencia pública de noticias — cobertura contextual y teletipos de actualidad institucional.',
+  },
+  {
+    slug: 'europa-press',
+    name: 'Europa Press',
+    sourceType: 'press_agency',
+    baseUrl: 'https://www.europapress.es',
+    description: 'Agencia privada de noticias — cobertura parlamentaria, económica e institucional.',
+  },
+  {
+    slug: 'el-confidencial',
+    name: 'El Confidencial',
+    sourceType: 'media',
+    baseUrl: 'https://www.elconfidencial.com',
+    description: 'Medio digital español — información política, económica, empresarial y de defensa (solo metadatos y enlace).',
+  },
+  {
+    slug: 'elpais',
+    name: 'El País',
+    sourceType: 'media',
+    baseUrl: 'https://elpais.com',
+    description: 'Diario generalista español — contexto informativo (solo metadatos y enlace).',
+  },
+  {
+    slug: 'elmundo',
+    name: 'El Mundo',
+    sourceType: 'media',
+    baseUrl: 'https://www.elmundo.es',
+    description: 'Diario generalista español — contexto informativo (solo metadatos y enlace).',
+  },
+  {
+    slug: 'eldiario',
+    name: 'elDiario.es',
+    sourceType: 'media',
+    baseUrl: 'https://www.eldiario.es',
+    description: 'Medio digital español — actualidad política, institucional y transparencia (solo metadatos y enlace).',
+  },
+  {
+    slug: 'el-salto',
+    name: 'El Salto',
+    sourceType: 'media',
+    baseUrl: 'https://www.elsaltodiario.com',
+    description: 'Medio independiente español — periodismo de investigación y derechos sociales (solo metadatos y enlace).',
+  },
+  {
+    slug: 'civio',
+    name: 'Fundación Civio',
+    sourceType: 'media',
+    baseUrl: 'https://civio.es',
+    description: 'Organización periodística de datos centrada en BOE, contratación pública y transparencia.',
+  },
+  {
+    slug: 'newtral',
+    name: 'Newtral',
+    sourceType: 'media',
+    baseUrl: 'https://www.newtral.es',
+    description: 'Medio de verificación de datos y análisis de contratación y actividad pública.',
+  },
+  {
+    slug: 'xataka',
+    name: 'Xataka',
+    sourceType: 'media',
+    baseUrl: 'https://www.xataka.com',
+    description: 'Medio especializado en tecnología, industria digital y soberanía tecnológica.',
+  },
+  {
+    slug: 'infobae',
+    name: 'Infobae España',
+    sourceType: 'media',
+    baseUrl: 'https://www.infobae.com/espana/',
+    description: 'Medio digital de actualidad política y parlamentaria en España.',
+  },
+  // --- Fase 1.6 · Bloque 1: instituciones con comparecencias (official_primary) ---
+  {
+    slug: 'moncloa',
+    name: 'La Moncloa — Sala de prensa y Consejo de Ministros',
+    sourceType: 'official_primary',
+    baseUrl: 'https://www.lamoncloa.gob.es',
+    description:
+      'Referencias, resúmenes y transcripciones de ruedas de prensa del Consejo de Ministros y comparecencias del Presidente y del Gobierno (RSS oficial por secciones).',
+  },
+  {
+    slug: 'rtve',
+    name: 'RTVE Noticias / Canal 24 Horas',
+    sourceType: 'official_primary',
+    baseUrl: 'https://www.rtve.es',
+    description:
+      'Servicio público audiovisual: señal íntegra de ruedas de prensa, entrevistas y comparecencias, con RSS por secciones y sin muro de pago.',
+  },
+  // --- Fase 1.6 · Bloque 2: salas de prensa y canales oficiales de partidos (party_official) ---
+  {
+    slug: 'party-pp',
+    name: 'PP — Sala de prensa y canal oficial',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.pp.es',
+    description: 'Notas, discursos y vídeos oficiales del Partido Popular (web y canal de YouTube).',
+  },
+  {
+    slug: 'party-psoe',
+    name: 'PSOE — Sala de prensa y canal oficial',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.psoe.es',
+    description: 'Notas, comparecencias de la Ejecutiva y vídeos oficiales del PSOE (web, YouTube y PSOEplay).',
+  },
+  {
+    slug: 'party-vox',
+    name: 'Vox — Sala de prensa y canal oficial',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.voxespana.es',
+    description: 'Notas, ruedas de prensa tras el Comité de Acción Política y vídeos oficiales de Vox.',
+  },
+  {
+    slug: 'party-frente-amplio',
+    name: 'Frente Amplio — Sala de prensa y canal oficial',
+    sourceType: 'party_official',
+    baseUrl: 'https://frenteamplio.info',
+    description: 'Comunicados y comparecencias oficiales de la coalición Frente Amplio.',
+  },
+  {
+    slug: 'party-erc',
+    name: 'ERC — Actualitat',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.esquerra.cat',
+    description: 'Sala de prensa de Esquerra Republicana de Catalunya (https://www.esquerra.cat/ca/noticies).',
+  },
+  {
+    slug: 'party-eh-bildu',
+    name: 'EH Bildu — Prentsa oharrak',
+    sourceType: 'party_official',
+    baseUrl: 'https://ehbildu.eus',
+    description: 'Notas de prensa y mediateka de EH Bildu (https://ehbildu.eus/et/mediateka/prentsa-oharrak).',
+  },
+  {
+    slug: 'party-junts',
+    name: 'Junts per Catalunya — Actualitat',
+    sourceType: 'party_official',
+    baseUrl: 'https://junts.cat',
+    description: 'Actualidad y ruedas de prensa retransmitidas por Junts per Catalunya.',
+  },
+  {
+    slug: 'party-pnv',
+    name: 'EAJ-PNV — Noticias',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.eaj-pnv.eus',
+    description: 'Noticias y comparecencias oficiales del PNV (https://www.eaj-pnv.eus/es/noticias).',
+  },
+  {
+    slug: 'party-bng',
+    name: 'BNG — Novas',
+    sourceType: 'party_official',
+    baseUrl: 'https://www.bng.gal',
+    description: 'Novas e comparecencias oficiais do Bloque Nacionalista Galego (https://www.bng.gal/novas).',
+  },
+  {
+    slug: 'party-compromis',
+    name: 'Compromís — Notícies',
+    sourceType: 'party_official',
+    baseUrl: 'https://compromis.net',
+    description: 'Notícies i rodes de premsa de Compromís (https://compromis.net/noticies/).',
+  },
+  {
+    slug: 'party-adelante-andalucia',
+    name: 'Adelante Andalucía — Actualidad',
+    sourceType: 'party_official',
+    baseUrl: 'https://adelanteandalucia.org',
+    description: 'Actualidad y comparecencias de Adelante Andalucía (https://adelanteandalucia.org/actualidad/).',
+  },
+  {
+    slug: 'party-cc',
+    name: 'Coalición Canaria — Sala de prensa',
+    sourceType: 'party_official',
+    baseUrl: 'https://coalicioncanaria.org',
+    description: 'Notas y comparecencias oficiales de Coalición Canaria.',
+  },
+  {
+    slug: 'party-upn',
+    name: 'UPN — Sala de prensa',
+    sourceType: 'party_official',
+    baseUrl: 'https://upn.org',
+    description: 'Notas y comparecencias oficiales de Unión del Pueblo Navarro.',
+  },
+  // --- Fase 1.6 · Bloque 3: agencias ---
+  {
+    slug: 'servimedia',
+    name: 'Servimedia',
+    sourceType: 'press_agency',
+    baseUrl: 'https://www.servimedia.es',
+    description: 'Agencia de noticias que recoge cortes literales de entrevistas y comparecencias (solo metadatos y enlace).',
+  },
+  // --- Fase 1.6 · Bloque 4: radios, televisiones y prensa complementaria (media) ---
+  {
+    slug: 'cadena-ser',
+    name: 'Cadena SER',
+    sourceType: 'media',
+    baseUrl: 'https://cadenaser.com',
+    description: 'Radio generalista — entrevistas políticas (solo metadatos y enlace).',
+  },
+  {
+    slug: 'onda-cero',
+    name: 'Onda Cero',
+    sourceType: 'media',
+    baseUrl: 'https://www.ondacero.es',
+    description: 'Radio generalista — entrevistas políticas (solo metadatos y enlace).',
+  },
+  {
+    slug: 'cope',
+    name: 'COPE',
+    sourceType: 'media',
+    baseUrl: 'https://www.cope.es',
+    description: 'Radio generalista — entrevistas políticas (solo metadatos y enlace).',
+  },
+  {
+    slug: 'antena3',
+    name: 'Antena 3 Noticias',
+    sourceType: 'media',
+    baseUrl: 'https://www.antena3.com',
+    description: 'Televisión generalista — entrevistas y desayunos informativos (solo metadatos y enlace).',
+  },
+  {
+    slug: 'lasexta',
+    name: 'laSexta',
+    sourceType: 'media',
+    baseUrl: 'https://www.lasexta.com',
+    description: 'Televisión generalista — entrevistas y tertulias políticas (solo metadatos y enlace).',
+  },
+  {
+    slug: 'eitb',
+    name: 'EITB',
+    sourceType: 'media',
+    baseUrl: 'https://www.eitb.eus',
+    description: 'Radiotelevisión pública vasca — cobertura territorial (solo metadatos y enlace).',
+  },
+  {
+    slug: '3cat',
+    name: 'TV3 / 3Cat',
+    sourceType: 'media',
+    baseUrl: 'https://www.3cat.cat',
+    description: 'Radiotelevisión pública catalana — cobertura territorial (solo metadatos y enlace).',
+  },
+  {
+    slug: 'canal-sur',
+    name: 'Canal Sur',
+    sourceType: 'media',
+    baseUrl: 'https://www.canalsur.es',
+    description: 'Radiotelevisión pública andaluza — cobertura territorial (solo metadatos y enlace).',
+  },
+  {
+    slug: 'rtvc',
+    name: 'RTVC (Televisión Canaria)',
+    sourceType: 'media',
+    baseUrl: 'https://www.rtvc.es',
+    description: 'Radiotelevisión pública canaria — cobertura territorial (solo metadatos y enlace).',
+  },
+  {
+    slug: 'la-vanguardia',
+    name: 'La Vanguardia',
+    sourceType: 'media',
+    baseUrl: 'https://www.lavanguardia.com',
+    description: 'Diario generalista — contraste cruzado (solo metadatos y enlace).',
+  },
+  {
+    slug: 'abc',
+    name: 'ABC',
+    sourceType: 'media',
+    baseUrl: 'https://www.abc.es',
+    description: 'Diario generalista — contraste cruzado (solo metadatos y enlace).',
+  },
+  {
+    slug: 'el-espanol',
+    name: 'El Español',
+    sourceType: 'media',
+    baseUrl: 'https://www.elespanol.com',
+    description: 'Diario digital — contraste cruzado (solo metadatos y enlace).',
+  },
+  {
+    slug: '20minutos',
+    name: '20minutos',
+    sourceType: 'media',
+    baseUrl: 'https://www.20minutos.es',
+    description: 'Diario digital — contraste cruzado (solo metadatos y enlace).',
+  },
+  {
+    slug: 'publico',
+    name: 'Público',
+    sourceType: 'media',
+    baseUrl: 'https://www.publico.es',
+    description: 'Diario digital — contraste cruzado (solo metadatos y enlace).',
+  },
+  // --- Fase 1.7: fuentes estadísticas y métricas técnicas del país ---
+  {
+    slug: 'ine',
+    name: 'Instituto Nacional de Estadística (INE)',
+    sourceType: 'official_primary',
+    baseUrl: 'https://www.ine.es',
+    description:
+      'API JSON oficial Tempus3 (servicios.ine.es/wstempus): EPA (tasa de paro), Contabilidad Nacional Trimestral (PIB), IPC e Índice de Precios de Vivienda (IPV).',
+  },
+  {
+    slug: 'seguridad-social',
+    name: 'Seguridad Social — TGSS (Ministerio de Inclusión)',
+    sourceType: 'official_primary',
+    baseUrl: 'https://www.seg-social.es',
+    description:
+      'Estadísticas oficiales mensuales de afiliación media de cotizantes a la Seguridad Social.',
+  },
+  {
+    slug: 'mivau',
+    name: 'Ministerio de Vivienda y Agenda Urbana (MIVAU)',
+    sourceType: 'official_primary',
+    baseUrl: 'https://www.mivau.gob.es',
+    description:
+      'Observatorio de Vivienda y Suelo: Estadística trimestral del Valor Tasado de la Vivienda Libre (€/m²).',
+  },
+  {
+    slug: 'eurostat',
+    name: 'Eurostat (Oficina Estadística de la UE)',
+    sourceType: 'official_primary',
+    baseUrl: 'https://ec.europa.eu/eurostat',
+    description:
+      'API JSON oficial de series armonizadas SEC 2010: presión fiscal (% PIB, gov_10a_taxag) y déficit público (% PIB, gov_10dd_edpt1).',
+  },
+  {
+    slug: 'bce',
+    name: 'Banco Central Europeo (BCE — Data Portal)',
+    sourceType: 'official_primary',
+    baseUrl: 'https://data.ecb.europa.eu',
+    description:
+      'API oficial de rendimientos de deuda soberana a 10 años (IRS España vs Alemania) para el cálculo de la prima de riesgo.',
+  },
+  {
+    slug: 'rtve-audiencias',
+    name: 'RTVE Prensa / Kantar-Barlovento / CNMC (Audiencias TV)',
+    sourceType: 'institutional_audit',
+    baseUrl: 'https://www.rtve.es/rtve/',
+    description:
+      'Métrica mensual de cuota de pantalla de RTVE (La 1 / Grupo RTVE) publicada en notas oficiales de RTVE Prensa e informes públicos Kantar/Barlovento y Panel CNMC.',
   },
 ] as const;
 
@@ -383,10 +734,149 @@ const GOVERNMENT_TERMS = [
   },
 ] as const;
 
+const INDICATOR_DEFINITIONS_SEED = [
+  {
+    slug: 'tasa-paro-epa',
+    name: 'Tasa de paro (EPA)',
+    shortName: 'Tasa de paro',
+    category: 'empleo',
+    unit: '%',
+    frequency: 'quarterly',
+    polarity: 'lower_better',
+    sourceSlug: 'ine',
+    sourceSeriesCode: 'EPA453100',
+    methodologyNote:
+      'Porcentaje de población parada sobre la población activa (Encuesta de Población Activa del INE, serie nacional ambos sexos, 16 y más años).',
+    isIndustryMetric: false,
+    displayOrder: 10,
+  },
+  {
+    slug: 'cotizantes-ss',
+    name: 'Cotizantes a la Seguridad Social (afiliación media)',
+    shortName: 'Cotizantes SS',
+    category: 'empleo',
+    unit: 'millones',
+    frequency: 'monthly',
+    polarity: 'higher_better',
+    sourceSlug: 'seguridad-social',
+    sourceSeriesCode: 'TGSS_AFILIACION_MEDIA',
+    methodologyNote:
+      'Número medio mensual de afiliados en alta laboral en el conjunto del sistema de la Seguridad Social (millones de personas, serie original TGSS).',
+    isIndustryMetric: false,
+    displayOrder: 20,
+  },
+  {
+    slug: 'pib-interanual',
+    name: 'Crecimiento del PIB interanual (volumen)',
+    shortName: 'PIB interanual',
+    category: 'macro',
+    unit: '%',
+    frequency: 'quarterly',
+    polarity: 'higher_better',
+    sourceSlug: 'ine',
+    sourceSeriesCode: 'namq_10_gdp:CLV_PCH_SM:SCA:B1GQ:ES',
+    methodologyNote:
+      'Tasa de variación interanual del Producto Interior Bruto a precios de mercado en volumen encadenado, datos corregidos de efectos estacionales y de calendario (INE CNTR).',
+    isIndustryMetric: false,
+    displayOrder: 30,
+  },
+  {
+    slug: 'ipc-general',
+    name: 'IPC — Inflación interanual (índice general)',
+    shortName: 'IPC interanual',
+    category: 'precios_vivienda',
+    unit: '%',
+    frequency: 'monthly',
+    polarity: 'lower_better',
+    sourceSlug: 'ine',
+    sourceSeriesCode: 'IPC251856',
+    methodologyNote:
+      'Variación anual del Índice de Precios de Consumo general en España (INE, API Tempus3).',
+    isIndustryMetric: false,
+    displayOrder: 40,
+  },
+  {
+    slug: 'deficit-publico',
+    name: 'Déficit / Superávit público (% PIB, SEC 2010)',
+    shortName: 'Déficit público',
+    category: 'fiscal',
+    unit: '% PIB',
+    frequency: 'annual',
+    polarity: 'higher_better',
+    sourceSlug: 'eurostat',
+    sourceSeriesCode: 'gov_10dd_edpt1:B9:S13:PC_GDP:ES',
+    methodologyNote:
+      'Capacidad (+) o necesidad (-) de financiación del conjunto de las Administraciones Públicas (S.13) en porcentaje del PIB según metodología SEC 2010 (Eurostat / IGAE).',
+    isIndustryMetric: false,
+    displayOrder: 50,
+  },
+  {
+    slug: 'presion-fiscal',
+    name: 'Presión fiscal (% PIB, impuestos y cotizaciones)',
+    shortName: 'Presión fiscal',
+    category: 'fiscal',
+    unit: '% PIB',
+    frequency: 'annual',
+    polarity: 'neutral',
+    sourceSlug: 'eurostat',
+    sourceSeriesCode: 'gov_10a_taxag:D2_D5_D91_D61_M_D995:S13:PC_GDP:ES',
+    methodologyNote:
+      'Total de ingresos por impuestos y cotizaciones sociales efectivas en porcentaje del PIB (Eurostat gov_10a_taxag / IGAE).',
+    isIndustryMetric: false,
+    displayOrder: 60,
+  },
+  {
+    slug: 'prima-riesgo',
+    name: 'Prima de riesgo (diferencial bono España 10a vs Alemania 10a)',
+    shortName: 'Prima de riesgo',
+    category: 'macro',
+    unit: 'pb',
+    frequency: 'monthly',
+    polarity: 'lower_better',
+    sourceSlug: 'bce',
+    sourceSeriesCode: 'irt_lt_mcby_m:ES-DE',
+    methodologyNote:
+      'Diferencial en puntos básicos (100 pb = 1 punto porcentual) entre el rendimiento medio mensual del bono soberano español a 10 años y el Bund alemán a 10 años (BCE Data Portal / Banco de España).',
+    isIndustryMetric: false,
+    displayOrder: 70,
+  },
+  {
+    slug: 'precio-vivienda-m2',
+    name: 'Precio medio del m² de vivienda libre (valor tasado)',
+    shortName: 'Vivienda (€/m²)',
+    category: 'precios_vivienda',
+    unit: '€/m²',
+    frequency: 'quarterly',
+    polarity: 'lower_better',
+    sourceSlug: 'mivau',
+    sourceSeriesCode: 'MIVAU_VALOR_TASADO_LIBRE_ES',
+    methodologyNote:
+      'Valor tasado medio trimestral del metro cuadrado de vivienda libre en España (Ministerio de Vivienda y Agenda Urbana — Observatorio de Vivienda y Suelo / datos.gob.es).',
+    isIndustryMetric: false,
+    displayOrder: 80,
+  },
+  {
+    slug: 'audiencia-rtve',
+    name: 'Audiencia media de RTVE (cuota mensual La 1)',
+    shortName: 'Audiencia RTVE',
+    category: 'medios_publicos',
+    unit: '% share',
+    frequency: 'monthly',
+    polarity: 'neutral',
+    sourceSlug: 'rtve-audiencias',
+    sourceSeriesCode: 'RTVE_LA1_SHARE_MENSUAL',
+    methodologyNote:
+      'Métrica de audiencia televisiva (no estadística oficial INE/IGAE): cuota media mensual de pantalla de La 1 según notas oficiales de RTVE Prensa e informes públicos Kantar Media / Barlovento Comunicación.',
+    isIndustryMetric: true,
+    displayOrder: 90,
+  },
+] as const;
+
 async function main() {
   console.log('Sembrando fuentes oficiales...');
+  const sourceIdBySlug = new Map<string, number>();
   for (const src of OFFICIAL_SOURCES) {
-    await db
+    const [row] = await db
       .insert(sources)
       .values(src)
       .onConflictDoUpdate({
@@ -397,7 +887,9 @@ async function main() {
           baseUrl: src.baseUrl,
           description: src.description,
         },
-      });
+      })
+      .returning({ id: sources.id, slug: sources.slug });
+    sourceIdBySlug.set(row.slug, row.id);
   }
 
   console.log('Sembrando partidos (escrutinio provisional 29-N 2026)...');
@@ -480,6 +972,44 @@ async function main() {
           startsAt: term.startsAt,
           governingPartySlugs: [...term.governingPartySlugs],
           notes: term.notes,
+        },
+      });
+  }
+
+  console.log('Sembrando definiciones de indicadores del país (Fase 1.7)...');
+  for (const ind of INDICATOR_DEFINITIONS_SEED) {
+    const sourceId = sourceIdBySlug.get(ind.sourceSlug) ?? null;
+    await db
+      .insert(indicatorDefinitions)
+      .values({
+        slug: ind.slug,
+        name: ind.name,
+        shortName: ind.shortName,
+        category: ind.category,
+        unit: ind.unit,
+        frequency: ind.frequency,
+        polarity: ind.polarity,
+        sourceId,
+        sourceSeriesCode: ind.sourceSeriesCode,
+        methodologyNote: ind.methodologyNote,
+        isIndustryMetric: ind.isIndustryMetric,
+        displayOrder: ind.displayOrder,
+      })
+      .onConflictDoUpdate({
+        target: indicatorDefinitions.slug,
+        set: {
+          name: ind.name,
+          shortName: ind.shortName,
+          category: ind.category,
+          unit: ind.unit,
+          frequency: ind.frequency,
+          polarity: ind.polarity,
+          sourceId,
+          sourceSeriesCode: ind.sourceSeriesCode,
+          methodologyNote: ind.methodologyNote,
+          isIndustryMetric: ind.isIndustryMetric,
+          displayOrder: ind.displayOrder,
+          updatedAt: new Date(),
         },
       });
   }

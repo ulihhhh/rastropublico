@@ -1,23 +1,49 @@
 import crypto from 'node:crypto';
 import {
   aiReviewQueue,
+  caseEvents,
+  caseLinks,
   commitmentLegalMatches,
   db,
   defaultScoreForImportance,
   governmentTerms,
+  indicatorDefinitions,
+  indicatorObservations,
   ingestionRuns,
   legalActs,
   manifestoCommitments,
   manifestoDocuments,
+  organizations,
   parties,
+  publicStatements,
   resolveGovernmentTermForDate,
   scoreCommitmentRelevance,
   sources,
+  statementCommitmentLinks,
+  trackedCases,
+  type CaseEventVerificationTier,
   type ImportanceLevel,
+  type OfficialAnchor,
 } from '@rastropublico/db';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import {
+  slugifyCaseText,
+  validateCaseIntakeBody,
+  verifyBoeIdWithAeboe,
+} from './cases.js';
+import {
+  STATEMENT_RELATION_TYPES,
+  validateStatementDecisionBody,
+  validateStatementIntakeBody,
+} from './statements.js';
+import {
+  previousYearKey,
+  summarizeIndicatorSeries,
+  validateObservationUpsertBody,
+} from './indicators.js';
 
 export type ReviewDecisionAction = 'approve' | 'edit' | 'reject';
 
@@ -30,7 +56,19 @@ export interface EditedCommitmentPayload {
   fulfillmentStatus?: string;
   importanceLevel?: ImportanceLevel;
   relevanceScore?: number;
-  relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
+  relationType?:
+    | 'enacts'
+    | 'advances'
+    | 'partial'
+    | 'contradicts'
+    | 'related'
+    | 'reaffirms'
+    | 'softens'
+    | 'contradicts_rhetoric'
+    | 'clarifies'
+    | 'contextual';
+  title?: string;
+  verificationTier?: CaseEventVerificationTier;
 }
 
 export interface ReviewDecisionInput {
@@ -61,6 +99,13 @@ const VALID_ACTIONS = new Set<ReviewDecisionAction>(['approve', 'edit', 'reject'
 const VALID_IMPORTANCE = new Set<ImportanceLevel>(['high', 'medium', 'low']);
 const VALID_QUOTE_STATUSES = new Set(['verified', 'page_mismatch', 'partial', 'unverified', 'pending']);
 const VALID_RELATION_TYPES = new Set(['enacts', 'advances', 'partial', 'contradicts', 'related']);
+const VALID_BOE_RELATION_TYPES = new Set(['enacts', 'advances', 'partial', 'contradicts', 'related']);
+const VALID_VERIFICATION_TIERS = new Set<CaseEventVerificationTier>([
+  'primary_official',
+  'corroborated_official',
+  'press_only',
+  'classified_no_public_record',
+]);
 
 export function verifyAdminToken(
   expectedToken: string | undefined,
@@ -140,13 +185,28 @@ export function validateReviewDecisionBody(
     }
     if (typeof ep.relationType === 'string') {
       const rel = ep.relationType.trim();
-      if (!VALID_RELATION_TYPES.has(rel)) {
+      if (!VALID_BOE_RELATION_TYPES.has(rel) && !STATEMENT_RELATION_TYPES.has(rel)) {
         return {
           ok: false,
-          error: 'relationType debe ser enacts, advances, partial, contradicts o related',
+          error:
+            'relationType debe ser enacts, advances, partial, contradicts, related (BOE) o reaffirms, softens, contradicts_rhetoric, clarifies, contextual (declaraciones)',
         };
       }
       editedPayload.relationType = rel as EditedCommitmentPayload['relationType'];
+    }
+    if (typeof ep.title === 'string' && ep.title.trim()) {
+      editedPayload.title = ep.title.trim().slice(0, 360);
+    }
+    if (typeof ep.verificationTier === 'string') {
+      const tier = ep.verificationTier.trim() as CaseEventVerificationTier;
+      if (!VALID_VERIFICATION_TIERS.has(tier)) {
+        return {
+          ok: false,
+          error:
+            'verificationTier debe ser primary_official, corroborated_official, press_only o classified_no_public_record',
+        };
+      }
+      editedPayload.verificationTier = tier;
     }
   }
 
@@ -390,6 +450,36 @@ export function createApp() {
       .from(aiReviewQueue)
       .where(eq(aiReviewQueue.status, 'pending'));
 
+    const [caseStats] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        published: sql<number>`count(*) FILTER (WHERE ${trackedCases.reviewStatus} = 'published')::int`,
+      })
+      .from(trackedCases);
+
+    const [{ total: caseEventsTotal }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(caseEvents);
+
+    const [{ total: organizationsTotal }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(organizations);
+
+    const [statementStats] = await db
+      .select({
+        total: sql<number>`count(*) FILTER (WHERE ${publicStatements.reviewStatus} <> 'rejected')::int`,
+        published: sql<number>`count(*) FILTER (WHERE ${publicStatements.reviewStatus} = 'published')::int`,
+      })
+      .from(publicStatements);
+
+    const [{ total: indicatorsTotal }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(indicatorDefinitions);
+
+    const [{ total: indicatorObsTotal }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(indicatorObservations);
+
     return c.json({
       stats: {
         partiesCount: partyRows.length,
@@ -406,6 +496,14 @@ export function createApp() {
         legalMatchesTotalCount: matchStats?.total ?? 0,
         legalMatchesApprovedCount: matchStats?.approved ?? 0,
         legalMatchesQuoteVerifiedCount: matchStats?.quoteVerified ?? 0,
+        casesCount: caseStats?.total ?? 0,
+        casesPublishedCount: caseStats?.published ?? 0,
+        caseEventsCount: caseEventsTotal ?? 0,
+        organizationsCount: organizationsTotal ?? 0,
+        statementsCount: statementStats?.total ?? 0,
+        statementsPublishedCount: statementStats?.published ?? 0,
+        indicatorsCount: indicatorsTotal ?? 0,
+        indicatorObservationsCount: indicatorObsTotal ?? 0,
         sourcesCount: sourceRows.length,
         pendingReviewsCount: pendingReviewsTotal ?? pendingReviews.length,
         adminAuthRequired: Boolean(process.env.ADMIN_API_TOKEN?.trim()),
@@ -1302,6 +1400,7 @@ export function createApp() {
         ilike(manifestoCommitments.summary, pattern),
         ilike(manifestoCommitments.verbatimQuote, pattern),
         ilike(manifestoCommitments.code, pattern),
+        sql`${aiReviewQueue.proposedPayload}::text ILIKE ${pattern}`,
       );
       if (searchCond) conditions.push(searchCond);
     }
@@ -1473,6 +1572,72 @@ export function createApp() {
             reviewedAt: now,
           })
           .where(inArray(commitmentLegalMatches.id, matchIds));
+      }
+
+      const caseEventIds = items
+        .filter((i) => i.targetTable === 'case_events' && i.targetId !== null)
+        .map((i) => i.targetId as number);
+
+      const statementLinkIds = items
+        .filter((i) => i.targetTable === 'statement_commitment_links' && i.targetId !== null)
+        .map((i) => i.targetId as number);
+
+      if (statementLinkIds.length > 0) {
+        const updatedLinks = await tx
+          .update(statementCommitmentLinks)
+          .set({ reviewStatus: action === 'approve' ? 'approved' : 'rejected', reviewedAt: now })
+          .where(inArray(statementCommitmentLinks.id, statementLinkIds))
+          .returning({ statementId: statementCommitmentLinks.statementId });
+
+        if (action === 'approve' && updatedLinks.length > 0) {
+          await tx
+            .update(publicStatements)
+            .set({ reviewStatus: 'published', updatedAt: now })
+            .where(
+              and(
+                inArray(publicStatements.id, [...new Set(updatedLinks.map((l) => l.statementId))]),
+                eq(publicStatements.reviewStatus, 'draft_ai'),
+                sql`${publicStatements.urlStatus} <> 'pending_url'`,
+              ),
+            );
+        }
+      }
+
+      if (caseEventIds.length > 0) {
+        const updatedEvents = await tx
+          .update(caseEvents)
+          .set({
+            reviewStatus: targetReviewStatus,
+            updatedAt: now,
+          })
+          .where(inArray(caseEvents.id, caseEventIds))
+          .returning({ id: caseEvents.id, caseId: caseEvents.caseId });
+
+        await tx
+          .update(caseLinks)
+          .set({ reviewStatus: targetReviewStatus })
+          .where(inArray(caseLinks.eventId, caseEventIds));
+
+        if (action === 'approve') {
+          const parentCaseIds = [
+            ...new Set(
+              updatedEvents
+                .map((ev) => ev.caseId)
+                .filter((cid): cid is number => cid !== null),
+            ),
+          ];
+          if (parentCaseIds.length > 0) {
+            await tx
+              .update(trackedCases)
+              .set({ reviewStatus: 'published', updatedAt: now })
+              .where(
+                and(
+                  inArray(trackedCases.id, parentCaseIds),
+                  eq(trackedCases.reviewStatus, 'draft_ai'),
+                ),
+              );
+          }
+        }
       }
 
       return foundIds.length;
@@ -1696,7 +1861,10 @@ export function createApp() {
           .limit(1);
 
         if (matchRow) {
-          const finalRelation = editedPayload?.relationType ?? matchRow.relationType;
+          const finalRelation =
+            editedPayload?.relationType && VALID_BOE_RELATION_TYPES.has(editedPayload.relationType)
+              ? editedPayload.relationType
+              : matchRow.relationType;
           const matchStatus = action === 'reject' ? 'rejected' : 'approved';
           await tx
             .update(commitmentLegalMatches)
@@ -1729,6 +1897,97 @@ export function createApp() {
                 })
                 .where(eq(manifestoCommitments.id, matchRow.commitmentId));
             }
+          }
+        }
+      }
+
+      if (existing.targetTable === 'case_events' && existing.targetId) {
+        const [eventRow] = await tx
+          .select()
+          .from(caseEvents)
+          .where(eq(caseEvents.id, existing.targetId))
+          .limit(1);
+
+        if (eventRow) {
+          const eventPatch: Partial<typeof caseEvents.$inferInsert> = {
+            reviewStatus: targetReviewStatus,
+            updatedAt: new Date(),
+          };
+          if (editedPayload?.title !== undefined) {
+            eventPatch.title = editedPayload.title;
+          }
+          if (editedPayload?.summary !== undefined) {
+            eventPatch.summary = editedPayload.summary;
+          }
+          if (editedPayload?.verificationTier !== undefined) {
+            eventPatch.verificationTier = editedPayload.verificationTier;
+          }
+
+          await tx
+            .update(caseEvents)
+            .set(eventPatch)
+            .where(eq(caseEvents.id, eventRow.id));
+
+          // Publicar/rechazar vínculos contextuales del hito sin alterar jamás fulfillment_status
+          await tx
+            .update(caseLinks)
+            .set({ reviewStatus: targetReviewStatus })
+            .where(eq(caseLinks.eventId, eventRow.id));
+
+          if (action !== 'reject' && eventRow.caseId) {
+            const casePatch: Partial<typeof trackedCases.$inferInsert> = {
+              updatedAt: new Date(),
+            };
+            if (editedPayload?.policyArea !== undefined) {
+              casePatch.policyArea = editedPayload.policyArea;
+            }
+            const [parentCase] = await tx
+              .select({ id: trackedCases.id, reviewStatus: trackedCases.reviewStatus })
+              .from(trackedCases)
+              .where(eq(trackedCases.id, eventRow.caseId))
+              .limit(1);
+            if (parentCase && parentCase.reviewStatus === 'draft_ai') {
+              casePatch.reviewStatus = 'published';
+            }
+            await tx
+              .update(trackedCases)
+              .set(casePatch)
+              .where(eq(trackedCases.id, eventRow.caseId));
+          }
+        }
+      }
+
+      if (existing.targetTable === 'statement_commitment_links' && existing.targetId) {
+        const [linkRow] = await tx
+          .select()
+          .from(statementCommitmentLinks)
+          .where(eq(statementCommitmentLinks.id, existing.targetId))
+          .limit(1);
+
+        if (linkRow) {
+          const linkStatus = action === 'reject' ? 'rejected' : 'approved';
+          const finalRelation =
+            editedPayload?.relationType && STATEMENT_RELATION_TYPES.has(editedPayload.relationType)
+              ? editedPayload.relationType
+              : linkRow.relationType;
+          await tx
+            .update(statementCommitmentLinks)
+            .set({ reviewStatus: linkStatus, relationType: finalRelation, reviewedAt: new Date() })
+            .where(eq(statementCommitmentLinks.id, linkRow.id));
+
+          // Contraste discursivo: JAMÁS altera fulfillment_status. Solo publica la declaración madre
+          // si ya tiene URL localizada (las pistas con url_status=pending_url requieren aprobación manual).
+          if (linkStatus === 'approved') {
+            await tx
+              .update(publicStatements)
+              .set({ reviewStatus: 'published', updatedAt: new Date() })
+              .where(
+                and(
+                  eq(publicStatements.id, linkRow.statementId),
+                  eq(publicStatements.reviewStatus, 'draft_ai'),
+                  sql`${publicStatements.urlStatus} <> 'pending_url'`,
+                ),
+              );
           }
         }
       }
@@ -1766,6 +2025,1257 @@ export function createApp() {
       reviewItem: result,
       targetReviewStatus,
     });
+  });
+
+  // --- Fase 1.5: Casos en seguimiento, organizaciones y entrada manual asistida ---
+
+  app.get('/api/organizations', async (c) => {
+    const orgType = c.req.query('orgType')?.trim();
+    const isStateOwned = c.req.query('isStateOwned')?.trim();
+    const isIbex35 = c.req.query('isIbex35')?.trim();
+    const q = c.req.query('q')?.trim();
+    const limit = parseBoundedInt(c.req.query('limit'), 60, 1, 200);
+
+    const conditions: SQL[] = [];
+    if (orgType && orgType !== 'all') {
+      conditions.push(eq(organizations.orgType, orgType));
+    }
+    if (isStateOwned === 'true') {
+      conditions.push(eq(organizations.isStateOwned, true));
+    }
+    if (isIbex35 === 'true') {
+      conditions.push(eq(organizations.isIbex35, true));
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const cond = or(
+        ilike(organizations.name, pattern),
+        ilike(organizations.taxId, pattern),
+        ilike(organizations.bmeTicker, pattern),
+      );
+      if (cond) conditions.push(cond);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const rows = await db
+      .select()
+      .from(organizations)
+      .where(whereClause)
+      .orderBy(asc(organizations.name))
+      .limit(limit);
+
+    const orgIds = rows.map((r) => r.id);
+    const linkCounts = new Map<number, number>();
+    if (orgIds.length > 0) {
+      const counts = await db
+        .select({
+          organizationId: caseLinks.organizationId,
+          casesCount: sql<number>`count(DISTINCT ${caseLinks.caseId})::int`,
+        })
+        .from(caseLinks)
+        .where(inArray(caseLinks.organizationId, orgIds))
+        .groupBy(caseLinks.organizationId);
+      for (const row of counts) {
+        if (row.organizationId !== null) linkCounts.set(row.organizationId, row.casesCount);
+      }
+    }
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        casesCount: linkCounts.get(r.id) ?? 0,
+      })),
+      count: rows.length,
+    });
+  });
+
+  app.get('/api/cases', async (c) => {
+    const status = c.req.query('status')?.trim();
+    const policyArea = c.req.query('policyArea')?.trim();
+    const reviewStatus = c.req.query('reviewStatus')?.trim() ?? 'all';
+    const q = c.req.query('q')?.trim();
+    const limit = parseBoundedInt(c.req.query('limit'), 30, 1, 100);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 10000);
+
+    const conditions: SQL[] = [];
+    if (status && status !== 'all') {
+      conditions.push(eq(trackedCases.status, status));
+    }
+    if (policyArea && policyArea !== 'all') {
+      conditions.push(eq(trackedCases.policyArea, policyArea));
+    }
+    if (reviewStatus && reviewStatus !== 'all') {
+      conditions.push(eq(trackedCases.reviewStatus, reviewStatus));
+    } else {
+      conditions.push(or(eq(trackedCases.reviewStatus, 'published'), eq(trackedCases.reviewStatus, 'draft_ai'))!);
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const cond = or(
+        ilike(trackedCases.title, pattern),
+        ilike(trackedCases.summary, pattern),
+        ilike(trackedCases.slug, pattern),
+      );
+      if (cond) conditions.push(cond);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select()
+        .from(trackedCases)
+        .where(whereClause)
+        .orderBy(desc(trackedCases.updatedAt), desc(trackedCases.id))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(trackedCases)
+        .where(whereClause),
+    ]);
+
+    const caseIds = rows.map((r) => r.id);
+    const eventStatsByCase = new Map<
+      number,
+      {
+        total: number;
+        officialCount: number;
+        pressCount: number;
+        classifiedCount: number;
+        latestEventAt: Date | null;
+      }
+    >();
+    const orgsByCase = new Map<
+      number,
+      Array<{
+        id: number;
+        name: string;
+        taxId: string | null;
+        orgType: string;
+        isStateOwned: boolean;
+        isIbex35: boolean;
+        bmeTicker: string | null;
+        role: string;
+      }>
+    >();
+    const commitmentsCountByCase = new Map<number, number>();
+
+    if (caseIds.length > 0) {
+      const [evAggs, orgLinks, commAggs] = await Promise.all([
+        db
+          .select({
+            caseId: caseEvents.caseId,
+            total: sql<number>`count(*)::int`,
+            officialCount: sql<number>`count(*) FILTER (WHERE ${caseEvents.entryKind} = 'official_record')::int`,
+            pressCount: sql<number>`count(*) FILTER (WHERE ${caseEvents.entryKind} = 'press_report')::int`,
+            classifiedCount: sql<number>`count(*) FILTER (WHERE ${caseEvents.verificationTier} = 'classified_no_public_record')::int`,
+            latestEventAt: sql<Date | null>`max(${caseEvents.eventDate})`,
+          })
+          .from(caseEvents)
+          .where(inArray(caseEvents.caseId, caseIds))
+          .groupBy(caseEvents.caseId),
+        db
+          .select({
+            caseId: caseLinks.caseId,
+            id: organizations.id,
+            name: organizations.name,
+            taxId: organizations.taxId,
+            orgType: organizations.orgType,
+            isStateOwned: organizations.isStateOwned,
+            isIbex35: organizations.isIbex35,
+            bmeTicker: organizations.bmeTicker,
+            role: caseLinks.role,
+          })
+          .from(caseLinks)
+          .innerJoin(organizations, eq(caseLinks.organizationId, organizations.id))
+          .where(
+            and(inArray(caseLinks.caseId, caseIds), eq(caseLinks.targetType, 'organization')),
+          ),
+        db
+          .select({
+            caseId: caseLinks.caseId,
+            total: sql<number>`count(DISTINCT ${caseLinks.commitmentId})::int`,
+          })
+          .from(caseLinks)
+          .where(and(inArray(caseLinks.caseId, caseIds), eq(caseLinks.targetType, 'commitment')))
+          .groupBy(caseLinks.caseId),
+      ]);
+
+      for (const agg of evAggs) {
+        if (agg.caseId !== null) {
+          eventStatsByCase.set(agg.caseId, {
+            total: agg.total,
+            officialCount: agg.officialCount,
+            pressCount: agg.pressCount,
+            classifiedCount: agg.classifiedCount,
+            latestEventAt: agg.latestEventAt,
+          });
+        }
+      }
+      for (const ol of orgLinks) {
+        const list = orgsByCase.get(ol.caseId) ?? [];
+        if (!list.some((x) => x.id === ol.id)) {
+          list.push({
+            id: ol.id,
+            name: ol.name,
+            taxId: ol.taxId,
+            orgType: ol.orgType,
+            isStateOwned: ol.isStateOwned,
+            isIbex35: ol.isIbex35,
+            bmeTicker: ol.bmeTicker,
+            role: ol.role,
+          });
+          orgsByCase.set(ol.caseId, list);
+        }
+      }
+      for (const ca of commAggs) {
+        commitmentsCountByCase.set(ca.caseId, ca.total);
+      }
+    }
+
+    return c.json({
+      data: rows.map((r) => {
+        const stats = eventStatsByCase.get(r.id);
+        return {
+          id: r.id,
+          slug: r.slug,
+          title: r.title,
+          summary: r.summary,
+          policyArea: r.policyArea,
+          status: r.status,
+          reviewStatus: r.reviewStatus,
+          nextMilestoneAt: r.nextMilestoneAt,
+          nextMilestoneLabel: r.nextMilestoneLabel,
+          metadata: r.metadata,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt,
+          eventsCount: stats?.total ?? 0,
+          officialEventsCount: stats?.officialCount ?? 0,
+          pressEventsCount: stats?.pressCount ?? 0,
+          classifiedEventsCount: stats?.classifiedCount ?? 0,
+          latestEventAt: stats?.latestEventAt ?? null,
+          organizations: orgsByCase.get(r.id) ?? [],
+          commitmentsCount: commitmentsCountByCase.get(r.id) ?? 0,
+        };
+      }),
+      count: rows.length,
+      total: total ?? rows.length,
+      limit,
+      offset,
+    });
+  });
+
+  app.get('/api/cases/:slug', async (c) => {
+    const slug = c.req.param('slug')?.trim();
+    if (!slug) {
+      return c.json({ ok: false, error: 'Slug de caso requerido' }, 400);
+    }
+
+    const [caseRow] = await db
+      .select()
+      .from(trackedCases)
+      .where(eq(trackedCases.slug, slug))
+      .limit(1);
+
+    if (!caseRow) {
+      return c.json({ ok: false, error: 'Caso no encontrado' }, 404);
+    }
+
+    const [events, orgLinks, partyLinks, commitmentLinks] = await Promise.all([
+      db
+        .select({
+          id: caseEvents.id,
+          caseId: caseEvents.caseId,
+          entryKind: caseEvents.entryKind,
+          verificationTier: caseEvents.verificationTier,
+          eventDate: caseEvents.eventDate,
+          title: caseEvents.title,
+          summary: caseEvents.summary,
+          sourceId: caseEvents.sourceId,
+          sourceName: caseEvents.sourceName,
+          canonicalUrl: caseEvents.canonicalUrl,
+          author: caseEvents.author,
+          additionalSources: caseEvents.additionalSources,
+          officialAnchors: caseEvents.officialAnchors,
+          legalActId: caseEvents.legalActId,
+          reviewStatus: caseEvents.reviewStatus,
+          intakeOrigin: caseEvents.intakeOrigin,
+          createdAt: caseEvents.createdAt,
+        })
+        .from(caseEvents)
+        .where(eq(caseEvents.caseId, caseRow.id))
+        .orderBy(asc(caseEvents.eventDate), asc(caseEvents.id)),
+      db
+        .select({
+          linkId: caseLinks.id,
+          role: caseLinks.role,
+          rationale: caseLinks.rationale,
+          reviewStatus: caseLinks.reviewStatus,
+          id: organizations.id,
+          slug: organizations.slug,
+          name: organizations.name,
+          taxId: organizations.taxId,
+          orgType: organizations.orgType,
+          countryCode: organizations.countryCode,
+          isStateOwned: organizations.isStateOwned,
+          isIbex35: organizations.isIbex35,
+          bmeTicker: organizations.bmeTicker,
+          metadata: organizations.metadata,
+        })
+        .from(caseLinks)
+        .innerJoin(organizations, eq(caseLinks.organizationId, organizations.id))
+        .where(and(eq(caseLinks.caseId, caseRow.id), eq(caseLinks.targetType, 'organization'))),
+      db
+        .select({
+          linkId: caseLinks.id,
+          role: caseLinks.role,
+          rationale: caseLinks.rationale,
+          id: parties.id,
+          slug: parties.slug,
+          shortName: parties.shortName,
+          fullName: parties.fullName,
+          colorHex: parties.colorHex,
+        })
+        .from(caseLinks)
+        .innerJoin(parties, eq(caseLinks.partyId, parties.id))
+        .where(and(eq(caseLinks.caseId, caseRow.id), eq(caseLinks.targetType, 'party'))),
+      db
+        .select({
+          linkId: caseLinks.id,
+          role: caseLinks.role,
+          rationale: caseLinks.rationale,
+          score: caseLinks.score,
+          reviewStatus: caseLinks.reviewStatus,
+          commitmentId: manifestoCommitments.id,
+          code: manifestoCommitments.code,
+          policyArea: manifestoCommitments.policyArea,
+          summary: manifestoCommitments.summary,
+          fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColor: parties.colorHex,
+        })
+        .from(caseLinks)
+        .innerJoin(manifestoCommitments, eq(caseLinks.commitmentId, manifestoCommitments.id))
+        .innerJoin(parties, eq(manifestoCommitments.partyId, parties.id))
+        .where(and(eq(caseLinks.caseId, caseRow.id), eq(caseLinks.targetType, 'commitment')))
+        .orderBy(desc(caseLinks.score)),
+    ]);
+
+    return c.json({
+      case: {
+        id: caseRow.id,
+        slug: caseRow.slug,
+        title: caseRow.title,
+        summary: caseRow.summary,
+        policyArea: caseRow.policyArea,
+        status: caseRow.status,
+        reviewStatus: caseRow.reviewStatus,
+        nextMilestoneAt: caseRow.nextMilestoneAt,
+        nextMilestoneLabel: caseRow.nextMilestoneLabel,
+        metadata: caseRow.metadata,
+        createdAt: caseRow.createdAt,
+        updatedAt: caseRow.updatedAt,
+      },
+      events,
+      organizations: orgLinks,
+      parties: partyLinks,
+      commitments: commitmentLinks,
+    });
+  });
+
+  app.post('/api/admin/cases/verify-boe', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+
+    const boeId =
+      rawBody && typeof rawBody === 'object' && typeof (rawBody as Record<string, unknown>).boeId === 'string'
+        ? ((rawBody as Record<string, unknown>).boeId as string).trim().toUpperCase()
+        : '';
+
+    if (!/^BOE-[AB]-\d{4}-\d{1,6}$/.test(boeId)) {
+      return c.json(
+        { ok: false, error: 'boeId debe tener formato BOE-B-YYYY-NNNNN o BOE-A-YYYY-NNNNN' },
+        400,
+      );
+    }
+
+    const anchor = await verifyBoeIdWithAeboe(boeId);
+    return c.json({ ok: true, anchor });
+  });
+
+  app.post('/api/admin/cases/intake', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+
+    const parsed = validateCaseIntakeBody(rawBody);
+    if (!parsed.ok) {
+      return c.json({ ok: false, error: parsed.error }, 400);
+    }
+    const input = parsed.value;
+
+    // Verify any BOE-B / BOE-A anchors live against AEBOE XML before saving
+    const verifiedAnchors: OfficialAnchor[] = [];
+    for (const boeId of input.boeIds) {
+      verifiedAnchors.push(await verifyBoeIdWithAeboe(boeId));
+    }
+    for (const exp of input.expedientes) {
+      verifiedAnchors.push({
+        kind: 'placsp',
+        externalId: exp,
+        url: 'https://contrataciondelestado.es',
+        verificationStatus: 'linked_external',
+        note: 'Referencia de expediente pendiente de reconciliación en Fase 3 (PLACSP)',
+      });
+    }
+
+    const reviewStatus: 'draft_ai' | 'published' = input.autoPublish ? 'published' : 'draft_ai';
+    const targetCaseSlug = input.caseSlug ?? slugifyCaseText(input.caseTitle || input.title);
+
+    // Resolve source from sources table if slug matches
+    let sourceId: number | null = null;
+    let resolvedSourceName = input.sourceName ?? null;
+    if (input.sourceSlug) {
+      const [srcRow] = await db
+        .select({ id: sources.id, name: sources.name })
+        .from(sources)
+        .where(eq(sources.slug, input.sourceSlug))
+        .limit(1);
+      if (srcRow) {
+        sourceId = srcRow.id;
+        resolvedSourceName = resolvedSourceName ?? srcRow.name;
+      }
+    }
+    if (!resolvedSourceName) {
+      try {
+        resolvedSourceName = new URL(input.canonicalUrl).hostname.replace(/^www\./i, '');
+      } catch {
+        resolvedSourceName = 'Fuente externa';
+      }
+    }
+
+    const result = await db.transaction(async (tx) => {
+      let [caseRow] = await tx
+        .select()
+        .from(trackedCases)
+        .where(eq(trackedCases.slug, targetCaseSlug))
+        .limit(1);
+
+      if (!caseRow) {
+        [caseRow] = await tx
+          .insert(trackedCases)
+          .values({
+            slug: targetCaseSlug,
+            title: input.caseTitle ?? input.title,
+            summary: input.caseSummary ?? input.summary,
+            policyArea: input.policyArea ?? 'otros',
+            status: input.caseStatus ?? 'monitoring',
+            reviewStatus,
+            nextMilestoneAt: input.nextMilestoneAt ? new Date(input.nextMilestoneAt) : null,
+            nextMilestoneLabel: input.nextMilestoneLabel ?? null,
+            metadata: { tags: [input.policyArea ?? 'otros'] },
+          })
+          .returning();
+      } else {
+        await tx
+          .update(trackedCases)
+          .set({ updatedAt: new Date() })
+          .where(eq(trackedCases.id, caseRow.id));
+      }
+
+      const [eventRow] = await tx
+        .insert(caseEvents)
+        .values({
+          caseId: caseRow.id,
+          entryKind: input.entryKind,
+          verificationTier: input.verificationTier,
+          eventDate: new Date(input.eventDate),
+          title: input.title,
+          summary: input.summary,
+          sourceId,
+          sourceName: resolvedSourceName,
+          canonicalUrl: input.canonicalUrl,
+          author: input.author ?? null,
+          additionalSources: input.additionalSources,
+          officialAnchors: verifiedAnchors,
+          reviewStatus,
+          intakeOrigin: 'manual',
+        })
+        .returning();
+
+      // Upsert & link organizations (from input + any contractor discovered in AEBOE XML)
+      const orgQueue = [...input.organizations];
+      for (const a of verifiedAnchors) {
+        if (a.contractorName) {
+          orgQueue.push({
+            name: a.contractorName,
+            taxId: a.contractorTaxId ?? null,
+            orgType: 'company',
+            role: 'contractor',
+          });
+        }
+      }
+
+      for (const org of orgQueue) {
+        const orgSlug = slugifyCaseText(org.name);
+        if (!orgSlug) continue;
+        let existingOrg: { id: number } | undefined;
+        if (org.taxId) {
+          [existingOrg] = await tx
+            .select({ id: organizations.id })
+            .from(organizations)
+            .where(eq(organizations.taxId, org.taxId))
+            .limit(1);
+        }
+        if (!existingOrg) {
+          [existingOrg] = await tx
+            .select({ id: organizations.id })
+            .from(organizations)
+            .where(eq(organizations.slug, orgSlug))
+            .limit(1);
+        }
+        let orgId: number;
+        if (existingOrg) {
+          orgId = existingOrg.id;
+        } else {
+          const [createdOrg] = await tx
+            .insert(organizations)
+            .values({
+              slug: orgSlug,
+              name: org.name,
+              taxId: org.taxId ?? null,
+              orgType: org.orgType ?? 'company',
+              isStateOwned: org.isStateOwned ?? false,
+              isIbex35: org.isIbex35 ?? false,
+              bmeTicker: org.bmeTicker ?? null,
+            })
+            .returning({ id: organizations.id });
+          orgId = createdOrg.id;
+        }
+
+        const [existingLink] = await tx
+          .select({ id: caseLinks.id })
+          .from(caseLinks)
+          .where(
+            and(
+              eq(caseLinks.caseId, caseRow.id),
+              eq(caseLinks.targetType, 'organization'),
+              eq(caseLinks.organizationId, orgId),
+            ),
+          )
+          .limit(1);
+        if (!existingLink) {
+          await tx.insert(caseLinks).values({
+            caseId: caseRow.id,
+            eventId: eventRow.id,
+            targetType: 'organization',
+            organizationId: orgId,
+            role: org.role ?? 'mentioned',
+            reviewStatus,
+          });
+        }
+      }
+
+      for (const partySlug of input.partySlugs) {
+        const [pRow] = await tx
+          .select({ id: parties.id })
+          .from(parties)
+          .where(eq(parties.slug, partySlug))
+          .limit(1);
+        if (!pRow) continue;
+        const [existingLink] = await tx
+          .select({ id: caseLinks.id })
+          .from(caseLinks)
+          .where(
+            and(
+              eq(caseLinks.caseId, caseRow.id),
+              eq(caseLinks.targetType, 'party'),
+              eq(caseLinks.partyId, pRow.id),
+            ),
+          )
+          .limit(1);
+        if (!existingLink) {
+          await tx.insert(caseLinks).values({
+            caseId: caseRow.id,
+            eventId: eventRow.id,
+            targetType: 'party',
+            partyId: pRow.id,
+            role: 'mentioned',
+            reviewStatus,
+          });
+        }
+      }
+
+      let queueId: number | null = null;
+      if (!input.autoPublish) {
+        const [qRow] = await tx
+          .insert(aiReviewQueue)
+          .values({
+            taskType: 'news_linking',
+            targetTable: 'case_events',
+            targetId: eventRow.id,
+            proposedPayload: {
+              caseId: caseRow.id,
+              caseSlug: caseRow.slug,
+              caseTitle: caseRow.title,
+              policyArea: caseRow.policyArea,
+              entryKind: eventRow.entryKind,
+              verificationTier: eventRow.verificationTier,
+              eventDate: eventRow.eventDate.toISOString(),
+              title: eventRow.title,
+              summary: eventRow.summary,
+              sourceName: eventRow.sourceName,
+              canonicalUrl: eventRow.canonicalUrl,
+              author: eventRow.author,
+              officialAnchors: verifiedAnchors,
+            },
+            evidenceCitations: [
+              {
+                source: resolvedSourceName,
+                url: eventRow.canonicalUrl,
+                verificationTier: eventRow.verificationTier,
+              },
+              ...verifiedAnchors.map((a) => ({
+                source: a.kind.toUpperCase(),
+                externalId: a.externalId,
+                url: a.url,
+                verificationStatus: a.verificationStatus,
+                xmlSha256: a.xmlSha256,
+              })),
+            ],
+            provider: 'manual-web',
+            model: 'assisted-intake-v1',
+            confidence: verifiedAnchors.some((a) => a.verificationStatus === 'verified_aeboe')
+              ? '0.950'
+              : '0.800',
+            status: 'pending',
+          })
+          .returning({ id: aiReviewQueue.id });
+        queueId = qRow.id;
+      }
+
+      return { caseRow, eventRow, queueId };
+    });
+
+    return c.json(
+      {
+        ok: true,
+        case: result.caseRow,
+        event: result.eventRow,
+        queueId: result.queueId,
+        verifiedAnchorsCount: verifiedAnchors.filter(
+          (a) => a.verificationStatus === 'verified_aeboe',
+        ).length,
+      },
+      201,
+    );
+  });
+
+  // --- Fase 1.6: Comparecencias, declaraciones públicas y contraste discursivo ---
+  // Regla de diseño: ninguna de estas rutas modifica manifesto_commitments.fulfillment_status.
+
+  app.get('/api/statements', async (c) => {
+    const partySlug = c.req.query('party')?.trim();
+    const tier = c.req.query('tier')?.trim();
+    const kind = c.req.query('kind')?.trim();
+    const policyArea = c.req.query('policyArea')?.trim();
+    const quoteStatus = c.req.query('quoteStatus')?.trim();
+    const reviewStatus = c.req.query('reviewStatus')?.trim() ?? 'all';
+    const from = c.req.query('from')?.trim();
+    const to = c.req.query('to')?.trim();
+    const q = c.req.query('q')?.trim();
+    const limit = parseBoundedInt(c.req.query('limit'), 30, 1, 100);
+    const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
+
+    const conditions: SQL[] = [];
+    if (reviewStatus && reviewStatus !== 'all') {
+      conditions.push(eq(publicStatements.reviewStatus, reviewStatus));
+    } else {
+      conditions.push(
+        or(eq(publicStatements.reviewStatus, 'published'), eq(publicStatements.reviewStatus, 'draft_ai'))!,
+      );
+    }
+    if (partySlug && partySlug !== 'all') conditions.push(eq(parties.slug, partySlug));
+    if (tier && tier !== 'all') conditions.push(eq(publicStatements.verificationTier, tier));
+    if (kind && kind !== 'all') conditions.push(eq(publicStatements.statementKind, kind));
+    if (policyArea && policyArea !== 'all') conditions.push(eq(publicStatements.policyArea, policyArea));
+    if (quoteStatus && quoteStatus !== 'all') {
+      conditions.push(eq(publicStatements.quoteVerificationStatus, quoteStatus));
+    }
+    if (from && !Number.isNaN(new Date(from).getTime())) {
+      conditions.push(gte(publicStatements.eventDate, new Date(from)));
+    }
+    if (to && !Number.isNaN(new Date(to).getTime())) {
+      conditions.push(lte(publicStatements.eventDate, new Date(`${to}T23:59:59.999Z`)));
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const cond = or(
+        ilike(publicStatements.speaker, pattern),
+        ilike(publicStatements.title, pattern),
+        ilike(publicStatements.summary, pattern),
+        ilike(publicStatements.verbatimQuote, pattern),
+      );
+      if (cond) conditions.push(cond);
+    }
+
+    const whereClause = and(...conditions);
+    const [rows, [{ total }], facetParty, facetTier] = await Promise.all([
+      db
+        .select({
+          id: publicStatements.id,
+          speaker: publicStatements.speaker,
+          speakerRole: publicStatements.speakerRole,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColor: parties.colorHex,
+          statementKind: publicStatements.statementKind,
+          verificationTier: publicStatements.verificationTier,
+          eventDate: publicStatements.eventDate,
+          title: publicStatements.title,
+          summary: publicStatements.summary,
+          verbatimQuote: publicStatements.verbatimQuote,
+          quoteVerificationStatus: publicStatements.quoteVerificationStatus,
+          policyArea: publicStatements.policyArea,
+          canonicalUrl: publicStatements.canonicalUrl,
+          urlStatus: publicStatements.urlStatus,
+          mediaUrl: publicStatements.mediaUrl,
+          mediaTimestampSec: publicStatements.mediaTimestampSec,
+          transcriptSha256: publicStatements.transcriptSha256,
+          sourceName: publicStatements.sourceName,
+          additionalSources: publicStatements.additionalSources,
+          reviewStatus: publicStatements.reviewStatus,
+          intakeOrigin: publicStatements.intakeOrigin,
+        })
+        .from(publicStatements)
+        .leftJoin(parties, eq(publicStatements.partyId, parties.id))
+        .where(whereClause)
+        .orderBy(desc(publicStatements.eventDate), desc(publicStatements.id))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(publicStatements)
+        .leftJoin(parties, eq(publicStatements.partyId, parties.id))
+        .where(whereClause),
+      db
+        .select({
+          slug: parties.slug,
+          shortName: parties.shortName,
+          colorHex: parties.colorHex,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(publicStatements)
+        .innerJoin(parties, eq(publicStatements.partyId, parties.id))
+        .where(sql`${publicStatements.reviewStatus} <> 'rejected'`)
+        .groupBy(parties.slug, parties.shortName, parties.colorHex)
+        .orderBy(desc(sql`count(*)`)),
+      db
+        .select({
+          tier: publicStatements.verificationTier,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(publicStatements)
+        .where(sql`${publicStatements.reviewStatus} <> 'rejected'`)
+        .groupBy(publicStatements.verificationTier),
+    ]);
+
+    const ids = rows.map((r) => r.id);
+    const linkCounts = new Map<number, { total: number; approved: number }>();
+    if (ids.length > 0) {
+      const aggs = await db
+        .select({
+          statementId: statementCommitmentLinks.statementId,
+          total: sql<number>`count(*) FILTER (WHERE ${statementCommitmentLinks.reviewStatus} <> 'rejected')::int`,
+          approved: sql<number>`count(*) FILTER (WHERE ${statementCommitmentLinks.reviewStatus} = 'approved')::int`,
+        })
+        .from(statementCommitmentLinks)
+        .where(inArray(statementCommitmentLinks.statementId, ids))
+        .groupBy(statementCommitmentLinks.statementId);
+      for (const a of aggs) linkCounts.set(a.statementId, { total: a.total, approved: a.approved });
+    }
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        contrastLinksCount: linkCounts.get(r.id)?.total ?? 0,
+        contrastLinksApprovedCount: linkCounts.get(r.id)?.approved ?? 0,
+      })),
+      total,
+      limit,
+      offset,
+      facets: { byParty: facetParty, byTier: facetTier },
+    });
+  });
+
+  app.get('/api/statements/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json({ ok: false, error: 'ID de declaración inválido' }, 400);
+    }
+
+    const [row] = await db
+      .select({
+        statement: publicStatements,
+        partySlug: parties.slug,
+        partyShortName: parties.shortName,
+        partyColor: parties.colorHex,
+      })
+      .from(publicStatements)
+      .leftJoin(parties, eq(publicStatements.partyId, parties.id))
+      .where(eq(publicStatements.id, id))
+      .limit(1);
+
+    if (!row) return c.json({ ok: false, error: 'Declaración no encontrada' }, 404);
+
+    const { embedding: _embedding, ...statement } = row.statement;
+    void _embedding;
+
+    const commitmentParty = alias(parties, 'commitment_party');
+    const links = await db
+      .select({
+        id: statementCommitmentLinks.id,
+        relationType: statementCommitmentLinks.relationType,
+        score: statementCommitmentLinks.score,
+        rationale: statementCommitmentLinks.rationale,
+        reviewStatus: statementCommitmentLinks.reviewStatus,
+        analysisProvider: statementCommitmentLinks.analysisProvider,
+        analysisModel: statementCommitmentLinks.analysisModel,
+        commitmentId: manifestoCommitments.id,
+        commitmentCode: manifestoCommitments.code,
+        commitmentSummary: manifestoCommitments.summary,
+        commitmentQuote: manifestoCommitments.verbatimQuote,
+        commitmentPage: manifestoCommitments.pageNumber,
+        commitmentPolicyArea: manifestoCommitments.policyArea,
+        fulfillmentStatus: manifestoCommitments.fulfillmentStatus,
+        commitmentPartySlug: commitmentParty.slug,
+        commitmentPartyShortName: commitmentParty.shortName,
+        commitmentPartyColor: commitmentParty.colorHex,
+      })
+      .from(statementCommitmentLinks)
+      .innerJoin(manifestoCommitments, eq(statementCommitmentLinks.commitmentId, manifestoCommitments.id))
+      .innerJoin(commitmentParty, eq(manifestoCommitments.partyId, commitmentParty.id))
+      .where(
+        and(
+          eq(statementCommitmentLinks.statementId, id),
+          sql`${statementCommitmentLinks.reviewStatus} <> 'rejected'`,
+        ),
+      )
+      .orderBy(desc(statementCommitmentLinks.score));
+
+    return c.json({
+      statement: {
+        ...statement,
+        partySlug: row.partySlug,
+        partyShortName: row.partyShortName,
+        partyColor: row.partyColor,
+      },
+      links,
+    });
+  });
+
+  app.post('/api/admin/statements/intake', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+    const parsed = validateStatementIntakeBody(rawBody);
+    if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400);
+    const input = parsed.value;
+
+    const [partyRow] = input.partySlug
+      ? await db.select({ id: parties.id }).from(parties).where(eq(parties.slug, input.partySlug)).limit(1)
+      : [];
+    if (input.partySlug && !partyRow) {
+      return c.json({ ok: false, error: `Partido desconocido: ${input.partySlug}` }, 400);
+    }
+    const [sourceRow] = input.sourceSlug
+      ? await db.select().from(sources).where(eq(sources.slug, input.sourceSlug)).limit(1)
+      : [];
+    if (input.sourceSlug && !sourceRow) {
+      return c.json({ ok: false, error: `Fuente desconocida: ${input.sourceSlug}` }, 400);
+    }
+
+    const tierBySourceType: Record<string, string> = {
+      official_primary: 'institutional_transcript',
+      institutional_audit: 'institutional_transcript',
+      party_official: 'party_primary_record',
+      press_agency: 'press_agency_quote',
+    };
+    // Sin URL localizada nunca se eleva por encima de media_report.
+    const verificationTier =
+      input.canonicalUrl && sourceRow ? (tierBySourceType[sourceRow.sourceType] ?? 'media_report') : 'media_report';
+
+    const [created] = await db
+      .insert(publicStatements)
+      .values({
+        speaker: input.speaker,
+        speakerRole: input.speakerRole ?? null,
+        partyId: partyRow?.id ?? null,
+        statementKind: input.statementKind,
+        verificationTier,
+        eventDate: new Date(input.eventDate),
+        title: input.title,
+        summary: input.summary,
+        verbatimQuote: input.verbatimQuote ?? null,
+        quoteVerificationStatus: input.verbatimQuote ? 'pending' : 'no_quote',
+        policyArea: input.policyArea,
+        canonicalUrl: input.canonicalUrl ?? null,
+        urlStatus: input.canonicalUrl ? 'verified' : 'pending_url',
+        mediaUrl: input.mediaUrl ?? null,
+        mediaTimestampSec: input.mediaTimestampSec ?? null,
+        sourceId: sourceRow?.id ?? null,
+        sourceName: sourceRow?.name ?? null,
+        reviewStatus: input.autoPublish ? 'published' : 'draft_ai',
+        intakeOrigin: 'manual',
+      })
+      .returning();
+
+    const { embedding: _embedding, ...safe } = created;
+    void _embedding;
+    return c.json(
+      {
+        ok: true,
+        statement: safe,
+        nextStep: `npm run worker -- analyze-statement --statement=${created.id} --contrast-only`,
+      },
+      201,
+    );
+  });
+
+  app.post('/api/admin/statements/:id/decision', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json({ ok: false, error: 'ID de declaración inválido' }, 400);
+    }
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+    const parsed = validateStatementDecisionBody(rawBody);
+    if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400);
+    const { action, quoteVerificationStatus, canonicalUrl, mediaUrl } = parsed.value;
+
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(publicStatements).where(eq(publicStatements.id, id)).limit(1);
+      if (!existing) return null;
+
+      const effectiveUrl = canonicalUrl ?? existing.canonicalUrl;
+      if (action === 'approve' && !effectiveUrl) {
+        return { error: 'No se puede publicar sin localizar la URL de la fuente (envía canonicalUrl).' } as const;
+      }
+
+      const now = new Date();
+      const [updated] = await tx
+        .update(publicStatements)
+        .set({
+          reviewStatus: action === 'approve' ? 'published' : 'rejected',
+          ...(quoteVerificationStatus ? { quoteVerificationStatus } : {}),
+          ...(canonicalUrl ? { canonicalUrl, urlStatus: 'verified' } : {}),
+          ...(mediaUrl ? { mediaUrl } : {}),
+          updatedAt: now,
+        })
+        .where(eq(publicStatements.id, id))
+        .returning();
+
+      if (action === 'reject') {
+        const rejectedLinks = await tx
+          .update(statementCommitmentLinks)
+          .set({ reviewStatus: 'rejected', reviewedAt: now })
+          .where(
+            and(
+              eq(statementCommitmentLinks.statementId, id),
+              eq(statementCommitmentLinks.reviewStatus, 'draft_ai'),
+            ),
+          )
+          .returning({ id: statementCommitmentLinks.id });
+        if (rejectedLinks.length > 0) {
+          await tx
+            .update(aiReviewQueue)
+            .set({ status: 'rejected', reviewedAt: now })
+            .where(
+              and(
+                eq(aiReviewQueue.targetTable, 'statement_commitment_links'),
+                eq(aiReviewQueue.status, 'pending'),
+                inArray(aiReviewQueue.targetId, rejectedLinks.map((l) => l.id)),
+              ),
+            );
+        }
+      }
+      return { updated } as const;
+    });
+
+    if (!result) return c.json({ ok: false, error: 'Declaración no encontrada' }, 404);
+    if ('error' in result) return c.json({ ok: false, error: result.error }, 400);
+    const { embedding: _embedding, ...safe } = result.updated;
+    void _embedding;
+    return c.json({ ok: true, statement: safe });
+  });
+
+  // --- Fase 1.7: Indicadores técnicos y evolución del país (línea base 29-N) ---
+
+  app.get('/api/indicators', async (c) => {
+    const category = c.req.query('category')?.trim();
+    const whereClause =
+      category && category !== 'all' ? eq(indicatorDefinitions.category, category) : undefined;
+
+    const [defs, terms] = await Promise.all([
+      db
+        .select({
+          id: indicatorDefinitions.id,
+          slug: indicatorDefinitions.slug,
+          name: indicatorDefinitions.name,
+          shortName: indicatorDefinitions.shortName,
+          category: indicatorDefinitions.category,
+          unit: indicatorDefinitions.unit,
+          frequency: indicatorDefinitions.frequency,
+          polarity: indicatorDefinitions.polarity,
+          sourceSeriesCode: indicatorDefinitions.sourceSeriesCode,
+          methodologyNote: indicatorDefinitions.methodologyNote,
+          isIndustryMetric: indicatorDefinitions.isIndustryMetric,
+          displayOrder: indicatorDefinitions.displayOrder,
+          sourceSlug: sources.slug,
+          sourceName: sources.name,
+          sourceType: sources.sourceType,
+          sourceBaseUrl: sources.baseUrl,
+        })
+        .from(indicatorDefinitions)
+        .leftJoin(sources, eq(indicatorDefinitions.sourceId, sources.id))
+        .where(whereClause)
+        .orderBy(asc(indicatorDefinitions.displayOrder), asc(indicatorDefinitions.id)),
+      db.select().from(governmentTerms).orderBy(asc(governmentTerms.startsAt)),
+    ]);
+
+    const defIds = defs.map((d) => d.id);
+    const obsByIndicator = new Map<
+      number,
+      Array<{
+        periodKey: string;
+        periodStart: Date;
+        periodEnd: Date;
+        value: number;
+        yoyChange: number | null;
+        isProvisional: boolean;
+        sourceUrl: string | null;
+        notes: string | null;
+      }>
+    >();
+
+    if (defIds.length > 0) {
+      const obsRows = await db
+        .select()
+        .from(indicatorObservations)
+        .where(inArray(indicatorObservations.indicatorId, defIds))
+        .orderBy(asc(indicatorObservations.periodStart), asc(indicatorObservations.periodKey));
+      for (const r of obsRows) {
+        const list = obsByIndicator.get(r.indicatorId) ?? [];
+        list.push({
+          periodKey: r.periodKey,
+          periodStart: r.periodStart,
+          periodEnd: r.periodEnd,
+          value: Number(r.value),
+          yoyChange: r.yoyChange !== null ? Number(r.yoyChange) : null,
+          isProvisional: r.isProvisional,
+          sourceUrl: r.sourceUrl,
+          notes: r.notes,
+        });
+        obsByIndicator.set(r.indicatorId, list);
+      }
+    }
+
+    return c.json({
+      data: defs.map((d) => {
+        const points = obsByIndicator.get(d.id) ?? [];
+        const summary = summarizeIndicatorSeries(points);
+        return {
+          ...d,
+          observationsCount: points.length,
+          latest: summary.latest
+            ? {
+                ...summary.latest,
+                periodStart: summary.latest.periodStart.toISOString(),
+                periodEnd: summary.latest.periodEnd.toISOString(),
+              }
+            : null,
+          previous: summary.previous,
+          baseline29n: summary.baseline29n,
+          deltaFromBaseline: summary.deltaFromBaseline,
+          sparkline: summary.sparkline,
+        };
+      }),
+      governmentTerms: terms,
+    });
+  });
+
+  app.get('/api/indicators/:slug/series', async (c) => {
+    const slug = c.req.param('slug').trim();
+    const [def] = await db
+      .select({
+        id: indicatorDefinitions.id,
+        slug: indicatorDefinitions.slug,
+        name: indicatorDefinitions.name,
+        shortName: indicatorDefinitions.shortName,
+        category: indicatorDefinitions.category,
+        unit: indicatorDefinitions.unit,
+        frequency: indicatorDefinitions.frequency,
+        polarity: indicatorDefinitions.polarity,
+        sourceSeriesCode: indicatorDefinitions.sourceSeriesCode,
+        methodologyNote: indicatorDefinitions.methodologyNote,
+        isIndustryMetric: indicatorDefinitions.isIndustryMetric,
+        displayOrder: indicatorDefinitions.displayOrder,
+        sourceSlug: sources.slug,
+        sourceName: sources.name,
+        sourceType: sources.sourceType,
+        sourceBaseUrl: sources.baseUrl,
+      })
+      .from(indicatorDefinitions)
+      .leftJoin(sources, eq(indicatorDefinitions.sourceId, sources.id))
+      .where(eq(indicatorDefinitions.slug, slug))
+      .limit(1);
+
+    if (!def) return c.json({ ok: false, error: 'Indicador no encontrado' }, 404);
+
+    const [obsRows, terms] = await Promise.all([
+      db
+        .select()
+        .from(indicatorObservations)
+        .where(eq(indicatorObservations.indicatorId, def.id))
+        .orderBy(asc(indicatorObservations.periodStart), asc(indicatorObservations.periodKey)),
+      db.select().from(governmentTerms).orderBy(asc(governmentTerms.startsAt)),
+    ]);
+
+    const points = obsRows.map((r) => ({
+      id: r.id,
+      periodKey: r.periodKey,
+      periodStart: r.periodStart,
+      periodEnd: r.periodEnd,
+      value: Number(r.value),
+      yoyChange: r.yoyChange !== null ? Number(r.yoyChange) : null,
+      isProvisional: r.isProvisional,
+      sourceUrl: r.sourceUrl,
+      notes: r.notes,
+      fetchedAt: r.fetchedAt.toISOString(),
+    }));
+
+    const summary = summarizeIndicatorSeries(points);
+
+    return c.json({
+      indicator: def,
+      baseline29n: summary.baseline29n,
+      deltaFromBaseline: summary.deltaFromBaseline,
+      observations: points.map((p) => ({
+        ...p,
+        periodStart: p.periodStart.toISOString(),
+        periodEnd: p.periodEnd.toISOString(),
+      })),
+      governmentTerms: terms,
+    });
+  });
+
+  app.post('/api/admin/indicators/:slug/observations', async (c) => {
+    if (!isAuthorizedAdmin(c)) {
+      return c.json({ ok: false, error: 'Token de administración inválido o ausente' }, 401);
+    }
+    const slug = c.req.param('slug').trim();
+    const [def] = await db
+      .select({ id: indicatorDefinitions.id, slug: indicatorDefinitions.slug })
+      .from(indicatorDefinitions)
+      .where(eq(indicatorDefinitions.slug, slug))
+      .limit(1);
+    if (!def) return c.json({ ok: false, error: 'Indicador no encontrado' }, 404);
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'JSON inválido en el cuerpo de la petición' }, 400);
+    }
+    const parsed = validateObservationUpsertBody(rawBody);
+    if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400);
+    const input = parsed.value;
+
+    const prevKey = previousYearKey(input.periodKey);
+    const [prevRow] = prevKey
+      ? await db
+          .select({ value: indicatorObservations.value })
+          .from(indicatorObservations)
+          .where(
+            and(
+              eq(indicatorObservations.indicatorId, def.id),
+              eq(indicatorObservations.periodKey, prevKey),
+            ),
+          )
+          .limit(1)
+      : [];
+    const yoyChange =
+      prevRow !== undefined ? Number((input.value - Number(prevRow.value)).toFixed(4)) : null;
+
+    const [saved] = await db
+      .insert(indicatorObservations)
+      .values({
+        indicatorId: def.id,
+        periodKey: input.periodKey,
+        periodStart: input.periodStart,
+        periodEnd: input.periodEnd,
+        value: input.value.toFixed(4),
+        yoyChange: yoyChange !== null ? yoyChange.toFixed(4) : null,
+        isProvisional: input.isProvisional,
+        sourceUrl: input.sourceUrl ?? null,
+        notes: input.notes ?? null,
+        fetchedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [indicatorObservations.indicatorId, indicatorObservations.periodKey],
+        set: {
+          periodStart: input.periodStart,
+          periodEnd: input.periodEnd,
+          value: input.value.toFixed(4),
+          yoyChange: yoyChange !== null ? yoyChange.toFixed(4) : null,
+          isProvisional: input.isProvisional,
+          sourceUrl: input.sourceUrl ?? null,
+          notes: input.notes ?? null,
+          fetchedAt: new Date(),
+        },
+      })
+      .returning();
+
+    return c.json(
+      {
+        ok: true,
+        observation: {
+          ...saved,
+          value: Number(saved.value),
+          yoyChange: saved.yoyChange !== null ? Number(saved.yoyChange) : null,
+        },
+      },
+      201,
+    );
   });
 
   return app;

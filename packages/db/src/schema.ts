@@ -254,7 +254,7 @@ export const aiReviewQueue = pgTable(
   'ai_review_queue',
   {
     id: serial('id').primaryKey(),
-    taskType: text('task_type').notNull(), // manifesto_extraction | commitment_match | boe_classification | entity_resolution | news_linking
+    taskType: text('task_type').notNull(), // manifesto_extraction | commitment_match | boe_classification | entity_resolution | news_linking | statement_contrast
     targetTable: text('target_table').notNull(),
     targetId: integer('target_id'),
     proposedPayload: jsonb('proposed_payload').$type<Record<string, unknown>>().notNull(),
@@ -289,4 +289,302 @@ export const ingestionRuns = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [index('ingestion_runs_job_idx').on(t.jobName, t.startedAt)],
+);
+
+export type CaseStatus = 'monitoring' | 'active' | 'resolved' | 'archived';
+export type CaseEventEntryKind = 'official_record' | 'press_report';
+export type CaseEventVerificationTier =
+  | 'primary_official'
+  | 'corroborated_official'
+  | 'press_only'
+  | 'classified_no_public_record';
+
+export interface CaseEventAdditionalSource {
+  name: string;
+  sourceSlug?: string | null;
+  url: string;
+  publishedAt?: string | null;
+  angle?: string | null;
+}
+
+export interface OfficialAnchor {
+  kind: 'boe_a' | 'boe_b' | 'placsp' | 'congreso' | 'senado' | 'bdns' | 'other_official';
+  externalId: string;
+  url?: string | null;
+  title?: string | null;
+  publishedAt?: string | null;
+  department?: string | null;
+  amountEur?: number | null;
+  procedure?: string | null;
+  contractorName?: string | null;
+  contractorTaxId?: string | null;
+  xmlSha256?: string | null;
+  verifiedAt?: string | null;
+  verificationStatus: 'verified_aeboe' | 'linked_external' | 'unverified';
+  note?: string | null;
+}
+
+// 9. Casos / Dossiers en seguimiento (Fase 1.5 — cronología mixta oficial + prensa)
+export const trackedCases = pgTable(
+  'tracked_cases',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    policyArea: text('policy_area').notNull().default('otros'),
+    status: text('status').notNull().default('monitoring'), // monitoring | active | resolved | archived
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | published | rejected
+    nextMilestoneAt: timestamp('next_milestone_at', { withTimezone: true }),
+    nextMilestoneLabel: text('next_milestone_label'),
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
+    metadata: jsonb('metadata')
+      .$type<{ tags?: string[]; notes?: string }>()
+      .default({})
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('tracked_cases_slug_idx').on(t.slug),
+    index('tracked_cases_area_idx').on(t.policyArea),
+    index('tracked_cases_status_idx').on(t.status, t.reviewStatus),
+  ],
+);
+
+// 10. Hitos y noticias vinculados a casos (separación estricta primario vs prensa)
+export const caseEvents = pgTable(
+  'case_events',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id').references(() => trackedCases.id, { onDelete: 'cascade' }),
+    entryKind: text('entry_kind').notNull(), // official_record | press_report
+    verificationTier: text('verification_tier').notNull(), // primary_official | corroborated_official | press_only | classified_no_public_record
+    eventDate: timestamp('event_date', { withTimezone: true }).notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceName: text('source_name'),
+    canonicalUrl: text('canonical_url').notNull(),
+    author: text('author'),
+    additionalSources: jsonb('additional_sources')
+      .$type<CaseEventAdditionalSource[]>()
+      .default([])
+      .notNull(),
+    officialAnchors: jsonb('official_anchors').$type<OfficialAnchor[]>().default([]).notNull(),
+    legalActId: integer('legal_act_id').references(() => legalActs.id, { onDelete: 'set null' }),
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | published | rejected
+    intakeOrigin: text('intake_origin').notNull().default('manual'), // manual | cli | rss_radar
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('case_events_case_date_idx').on(t.caseId, t.eventDate),
+    index('case_events_kind_tier_idx').on(t.entryKind, t.verificationTier),
+    index('case_events_review_idx').on(t.reviewStatus),
+    index('case_events_url_idx').on(t.canonicalUrl),
+  ],
+);
+
+// 11. Vínculos relacionales de casos/hitos con entidades, partidos, compromisos y normas BOE
+export const caseLinks = pgTable(
+  'case_links',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id')
+      .notNull()
+      .references(() => trackedCases.id, { onDelete: 'cascade' }),
+    eventId: integer('event_id').references(() => caseEvents.id, { onDelete: 'set null' }),
+    targetType: text('target_type').notNull(), // organization | party | commitment | legal_act
+    organizationId: integer('organization_id').references(() => organizations.id, {
+      onDelete: 'cascade',
+    }),
+    partyId: integer('party_id').references(() => parties.id, { onDelete: 'cascade' }),
+    commitmentId: integer('commitment_id').references(() => manifestoCommitments.id, {
+      onDelete: 'cascade',
+    }),
+    legalActId: integer('legal_act_id').references(() => legalActs.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('related'),
+    rationale: text('rationale'),
+    score: numeric('score', { precision: 4, scale: 3 }),
+    reviewStatus: text('review_status').notNull().default('published'), // draft_ai | published | rejected
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('case_links_case_idx').on(t.caseId),
+    index('case_links_target_idx').on(t.targetType, t.reviewStatus),
+    index('case_links_org_idx').on(t.organizationId),
+    index('case_links_commitment_idx').on(t.commitmentId),
+  ],
+);
+
+// --- Fase 1.6: Comparecencias, declaraciones públicas y radar de prensa ---
+
+export type StatementKind =
+  | 'press_conference'
+  | 'interview'
+  | 'official_note'
+  | 'parliamentary_press'
+  | 'speech';
+
+export type StatementVerificationTier =
+  | 'institutional_transcript' // transcripción/acta oficial de una institución (La Moncloa, Congreso...)
+  | 'party_primary_record' // vídeo o nota en el canal/sala de prensa oficial del propio partido
+  | 'press_agency_quote' // corte atribuido por una agencia (EFE, Europa Press, Servimedia)
+  | 'media_report'; // relato de un medio; sin fuente primaria aún localizada
+
+export type StatementQuoteStatus = 'pending' | 'verified' | 'partial' | 'unverified' | 'no_quote';
+export type StatementUrlStatus = 'verified' | 'redirect' | 'pending_url';
+export type StatementRelationType =
+  | 'reaffirms'
+  | 'softens'
+  | 'contradicts_rhetoric'
+  | 'clarifies'
+  | 'contextual';
+
+export interface StatementQuoteVerificationMeta {
+  similarity: number;
+  checkedAt: string;
+  transcriptSha256?: string | null;
+  note?: string;
+}
+
+// 12. Declaraciones públicas (ruedas de prensa, entrevistas, notas oficiales)
+// Nunca modifican manifesto_commitments.fulfillment_status: solo aportan contraste discursivo.
+export const publicStatements = pgTable(
+  'public_statements',
+  {
+    id: serial('id').primaryKey(),
+    speaker: text('speaker').notNull(),
+    speakerRole: text('speaker_role'),
+    partyId: integer('party_id').references(() => parties.id, { onDelete: 'set null' }),
+    statementKind: text('statement_kind').notNull().default('press_conference'),
+    verificationTier: text('verification_tier').notNull().default('media_report'),
+    eventDate: timestamp('event_date', { withTimezone: true }).notNull(),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    verbatimQuote: text('verbatim_quote'),
+    quoteVerificationStatus: text('quote_verification_status').notNull().default('pending'),
+    quoteVerificationMeta: jsonb('quote_verification_meta')
+      .$type<StatementQuoteVerificationMeta | null>()
+      .default(null),
+    policyArea: text('policy_area').notNull().default('otros'),
+    canonicalUrl: text('canonical_url'),
+    urlStatus: text('url_status').notNull().default('verified'),
+    mediaUrl: text('media_url'),
+    mediaTimestampSec: integer('media_timestamp_sec'),
+    transcriptSha256: text('transcript_sha256'),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceName: text('source_name'),
+    additionalSources: jsonb('additional_sources')
+      .$type<CaseEventAdditionalSource[]>()
+      .default([])
+      .notNull(),
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | published | rejected
+    intakeOrigin: text('intake_origin').notNull().default('manual'), // manual | cli | rss_radar | search_sweep
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('public_statements_date_idx').on(t.eventDate),
+    index('public_statements_party_idx').on(t.partyId),
+    index('public_statements_tier_idx').on(t.verificationTier),
+    index('public_statements_review_idx').on(t.reviewStatus),
+    index('public_statements_url_idx').on(t.canonicalUrl),
+  ],
+);
+
+// 13. Contraste discursivo declaración ↔ compromiso del 29-N (human-in-the-loop)
+export const statementCommitmentLinks = pgTable(
+  'statement_commitment_links',
+  {
+    id: serial('id').primaryKey(),
+    statementId: integer('statement_id')
+      .notNull()
+      .references(() => publicStatements.id, { onDelete: 'cascade' }),
+    commitmentId: integer('commitment_id')
+      .notNull()
+      .references(() => manifestoCommitments.id, { onDelete: 'cascade' }),
+    relationType: text('relation_type').notNull().default('contextual'),
+    score: numeric('score', { precision: 4, scale: 3 }).notNull(),
+    rationale: text('rationale').notNull(),
+    analysisProvider: text('analysis_provider'),
+    analysisModel: text('analysis_model'),
+    reviewStatus: text('review_status').notNull().default('draft_ai'), // draft_ai | approved | rejected
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('statement_commitment_unique_idx').on(t.statementId, t.commitmentId),
+    index('statement_commitment_statement_idx').on(t.statementId),
+    index('statement_commitment_commitment_idx').on(t.commitmentId),
+    index('statement_commitment_review_idx').on(t.reviewStatus),
+  ],
+);
+
+// --- Fase 1.7: Indicadores técnicos y evolución del país (línea base 29-N) ---
+
+export type IndicatorCategory =
+  | 'empleo'
+  | 'macro'
+  | 'fiscal'
+  | 'precios_vivienda'
+  | 'medios_publicos';
+
+export type IndicatorFrequency = 'daily' | 'monthly' | 'quarterly' | 'annual';
+export type IndicatorPolarity = 'higher_better' | 'lower_better' | 'neutral';
+
+// 14. Definiciones de indicadores oficiales / técnicos del país (reutilizable en Fases 4 y 5)
+export const indicatorDefinitions = pgTable(
+  'indicator_definitions',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    shortName: text('short_name').notNull(),
+    category: text('category').notNull(), // empleo | macro | fiscal | precios_vivienda | medios_publicos
+    unit: text('unit').notNull(),
+    frequency: text('frequency').notNull(), // daily | monthly | quarterly | annual
+    polarity: text('polarity').notNull().default('neutral'), // higher_better | lower_better | neutral
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceSeriesCode: text('source_series_code'),
+    methodologyNote: text('methodology_note'),
+    isIndustryMetric: boolean('is_industry_metric').notNull().default(false),
+    displayOrder: integer('display_order').notNull().default(100),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('indicator_definitions_slug_idx').on(t.slug),
+    index('indicator_definitions_category_idx').on(t.category),
+  ],
+);
+
+// 15. Observaciones de series temporales de indicadores
+export const indicatorObservations = pgTable(
+  'indicator_observations',
+  {
+    id: serial('id').primaryKey(),
+    indicatorId: integer('indicator_id')
+      .notNull()
+      .references(() => indicatorDefinitions.id, { onDelete: 'cascade' }),
+    periodKey: text('period_key').notNull(), // Ej. 2026-11, 2026-Q3, 2025
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    value: numeric('value', { precision: 14, scale: 4 }).notNull(),
+    yoyChange: numeric('yoy_change', { precision: 14, scale: 4 }),
+    isProvisional: boolean('is_provisional').notNull().default(false),
+    sourceUrl: text('source_url'),
+    notes: text('notes'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('indicator_observations_unique_idx').on(t.indicatorId, t.periodKey),
+    index('indicator_observations_period_idx').on(t.indicatorId, t.periodStart),
+  ],
 );

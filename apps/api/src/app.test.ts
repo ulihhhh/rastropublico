@@ -8,6 +8,7 @@ import {
   validateReviewDecisionBody,
   verifyAdminToken,
 } from './app.js';
+import { parseAeboeAnchorXml, validateCaseIntakeBody } from './cases.js';
 
 describe('verifyAdminToken', () => {
   it('permite acceso cuando ADMIN_API_TOKEN no está configurado', () => {
@@ -156,5 +157,67 @@ describe('buildFulfillmentStatusCounts', () => {
     const res = buildFulfillmentStatusCounts([]);
     assert.equal(res.total, 0);
     assert.equal(res.progressRatePct, 0);
+  });
+});
+
+describe('validateCaseIntakeBody & parseAeboeAnchorXml (Fase 1.5)', () => {
+  it('valida un hito de prensa y autodetecta referencias BOE-B y expedientes en el texto', () => {
+    const res = validateCaseIntakeBody({
+      caseSlug: 'palantir-defensa',
+      entryKind: 'press_report',
+      verificationTier: 'classified_no_public_record',
+      eventDate: '2026-12-02',
+      title: 'Prórroga clasificada del contrato de Palantir (sucesora de BOE-B-2023-33369)',
+      summary:
+        'El CIFAS prorroga tres años el acuerdo sin publicidad tras el expediente 2023/SP02002001/00001311E.',
+      canonicalUrl: 'https://www.elconfidencial.com/espana/2026-12-02/palantir',
+      organizations: [{ name: 'Palantir Technologies Spain, S.L.', taxId: 'b87858502' }],
+    });
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.deepEqual(res.value.boeIds, ['BOE-B-2023-33369']);
+      assert.deepEqual(res.value.expedientes, ['2023/SP02002001/00001311E']);
+      assert.equal(res.value.organizations[0]?.taxId, 'B87858502');
+      assert.equal(res.value.verificationTier, 'classified_no_public_record');
+    }
+  });
+
+  it('rechaza entradas sin caso o con URL no válida', () => {
+    const missingCase = validateCaseIntakeBody({
+      title: 'Noticia sin caso asociado',
+      summary: 'Resumen suficientemente largo para pasar validación de texto.',
+      canonicalUrl: 'https://www.elconfidencial.com/ejemplo',
+    });
+    assert.equal(missingCase.ok, false);
+
+    const badUrl = validateCaseIntakeBody({
+      caseTitle: 'Caso de prueba',
+      title: 'Titular válido',
+      summary: 'Resumen suficientemente largo para pasar validación de texto.',
+      canonicalUrl: 'javascript:alert(1)',
+    });
+    assert.equal(badUrl.ok, false);
+  });
+
+  it('parsea XML oficial de BOE Sección V (BOE-B-*) con SHA-256 y adjudicatario', () => {
+    const xml = `<documento>
+      <metadatos>
+        <titulo>Anuncio de formalización. Expediente: 2022/SP02002001/002246E.</titulo>
+        <departamento>Ministerio de Defensa</departamento>
+        <fecha_publicacion>20221209</fecha_publicacion>
+        <procedimiento>Negociado sin publicidad</procedimiento>
+      </metadatos>
+      <texto>
+        <dd>12.1) NIF: B87858502.</dd>
+        <dd>12.2) Nombre: Palantir Technologies Spain, S.L.</dd>
+        <dd>13.1) Valor de la oferta seleccionada: 256.200,00 euros.</dd>
+      </texto>
+    </documento>`;
+    const anchor = parseAeboeAnchorXml('BOE-B-2022-38392', xml);
+    assert.equal(anchor.verificationStatus, 'verified_aeboe');
+    assert.equal(anchor.publishedAt, '2022-12-09');
+    assert.equal(anchor.amountEur, 256200);
+    assert.equal(anchor.contractorTaxId, 'B87858502');
+    assert.equal(anchor.xmlSha256?.length, 64);
   });
 });

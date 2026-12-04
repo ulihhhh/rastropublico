@@ -235,6 +235,14 @@ export interface OverviewResponse {
     legalMatchesTotalCount: number;
     legalMatchesApprovedCount: number;
     legalMatchesQuoteVerifiedCount: number;
+    casesCount: number;
+    casesPublishedCount: number;
+    caseEventsCount: number;
+    organizationsCount: number;
+    statementsCount: number;
+    statementsPublishedCount: number;
+    indicatorsCount: number;
+    indicatorObservationsCount: number;
     sourcesCount: number;
     pendingReviewsCount: number;
     adminAuthRequired: boolean;
@@ -392,7 +400,15 @@ export async function submitReviewDecision(input: {
     verbatimQuote?: string;
     pageNumber?: number | null;
     importanceLevel?: ImportanceLevel;
-    relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
+    relationType?:
+      | 'enacts'
+      | 'advances'
+      | 'partial'
+      | 'contradicts'
+      | 'related'
+      | StatementRelationType;
+    title?: string;
+    verificationTier?: CaseEventVerificationTier;
   };
   adminToken?: string;
 }): Promise<void> {
@@ -693,4 +709,581 @@ export async function fetchFulfillment(term?: string): Promise<FulfillmentRespon
     throw new Error(`Error al cargar panel de cumplimiento (${res.status})`);
   }
   return (await res.json()) as FulfillmentResponse;
+}
+
+// --- Fase 1.5: Casos en seguimiento, noticias y organizaciones ---
+
+export type CaseStatus = 'monitoring' | 'active' | 'resolved' | 'archived';
+export type CaseEventEntryKind = 'official_record' | 'press_report';
+export type CaseEventVerificationTier =
+  | 'primary_official'
+  | 'corroborated_official'
+  | 'press_only'
+  | 'classified_no_public_record';
+
+export interface CaseEventAdditionalSource {
+  name: string;
+  sourceSlug?: string | null;
+  url: string;
+  publishedAt?: string | null;
+  angle?: string | null;
+}
+
+export interface OfficialAnchor {
+  kind: 'boe_a' | 'boe_b' | 'placsp' | 'congreso' | 'senado' | 'bdns' | 'other_official';
+  externalId: string;
+  url?: string | null;
+  title?: string | null;
+  publishedAt?: string | null;
+  department?: string | null;
+  amountEur?: number | null;
+  procedure?: string | null;
+  contractorName?: string | null;
+  contractorTaxId?: string | null;
+  xmlSha256?: string | null;
+  verifiedAt?: string | null;
+  verificationStatus: 'verified_aeboe' | 'linked_external' | 'unverified';
+  note?: string | null;
+}
+
+export interface CaseOrgPreview {
+  id: number;
+  name: string;
+  taxId: string | null;
+  orgType: string;
+  isStateOwned: boolean;
+  isIbex35: boolean;
+  bmeTicker: string | null;
+  role: string;
+}
+
+export interface CaseSummaryRow {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  policyArea: string;
+  status: CaseStatus;
+  reviewStatus: string;
+  nextMilestoneAt: string | null;
+  nextMilestoneLabel: string | null;
+  metadata: { tags?: string[]; notes?: string };
+  createdAt: string;
+  updatedAt: string;
+  eventsCount: number;
+  officialEventsCount: number;
+  pressEventsCount: number;
+  classifiedEventsCount: number;
+  latestEventAt: string | null;
+  organizations: CaseOrgPreview[];
+  commitmentsCount: number;
+}
+
+export interface CaseEventRow {
+  id: number;
+  caseId: number | null;
+  entryKind: CaseEventEntryKind;
+  verificationTier: CaseEventVerificationTier;
+  eventDate: string;
+  title: string;
+  summary: string;
+  sourceId: number | null;
+  sourceName: string | null;
+  canonicalUrl: string;
+  author: string | null;
+  additionalSources: CaseEventAdditionalSource[];
+  officialAnchors: OfficialAnchor[];
+  legalActId: number | null;
+  reviewStatus: string;
+  intakeOrigin: string;
+  createdAt: string;
+}
+
+export interface CaseDetailResponse {
+  case: {
+    id: number;
+    slug: string;
+    title: string;
+    summary: string;
+    policyArea: string;
+    status: CaseStatus;
+    reviewStatus: string;
+    nextMilestoneAt: string | null;
+    nextMilestoneLabel: string | null;
+    metadata: { tags?: string[]; notes?: string };
+    createdAt: string;
+    updatedAt: string;
+  };
+  events: CaseEventRow[];
+  organizations: Array<
+    CaseOrgPreview & {
+      linkId: number;
+      slug: string;
+      countryCode: string;
+      rationale: string | null;
+      reviewStatus: string;
+    }
+  >;
+  parties: Array<{
+    linkId: number;
+    role: string;
+    rationale: string | null;
+    id: number;
+    slug: string;
+    shortName: string;
+    fullName: string;
+    colorHex: string;
+  }>;
+  commitments: Array<{
+    linkId: number;
+    role: string;
+    rationale: string | null;
+    score: string | null;
+    reviewStatus: string;
+    commitmentId: number;
+    code: string;
+    policyArea: string;
+    summary: string;
+    fulfillmentStatus: string;
+    partySlug: string;
+    partyShortName: string;
+    partyColor: string;
+  }>;
+}
+
+export interface CaseIntakePayload {
+  caseSlug?: string;
+  caseTitle?: string;
+  caseSummary?: string;
+  policyArea?: string;
+  caseStatus?: CaseStatus;
+  nextMilestoneAt?: string | null;
+  nextMilestoneLabel?: string | null;
+  entryKind: CaseEventEntryKind;
+  verificationTier: CaseEventVerificationTier;
+  eventDate: string;
+  title: string;
+  summary: string;
+  canonicalUrl: string;
+  sourceSlug?: string;
+  sourceName?: string;
+  author?: string | null;
+  additionalSources?: CaseEventAdditionalSource[];
+  boeIds?: string[];
+  expedientes?: string[];
+  organizations?: Array<{
+    name: string;
+    taxId?: string | null;
+    orgType?: string;
+    role?: string;
+    isStateOwned?: boolean;
+    isIbex35?: boolean;
+    bmeTicker?: string | null;
+  }>;
+  partySlugs?: string[];
+  autoPublish?: boolean;
+}
+
+export async function fetchCases(filters: {
+  status?: string;
+  policyArea?: string;
+  reviewStatus?: string;
+  q?: string;
+} = {}): Promise<PaginatedResponse<CaseSummaryRow>> {
+  const params = new URLSearchParams();
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.policyArea && filters.policyArea !== 'all') {
+    params.set('policyArea', filters.policyArea);
+  }
+  if (filters.reviewStatus && filters.reviewStatus !== 'all') {
+    params.set('reviewStatus', filters.reviewStatus);
+  }
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  const qs = params.toString();
+  const res = await fetch(`/api/cases${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar casos en seguimiento (${res.status})`);
+  }
+  return (await res.json()) as PaginatedResponse<CaseSummaryRow>;
+}
+
+export async function fetchCaseDetail(slug: string): Promise<CaseDetailResponse> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(slug)}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar detalle del caso (${res.status})`);
+  }
+  return (await res.json()) as CaseDetailResponse;
+}
+
+export async function verifyBoeAnchor(
+  boeId: string,
+  adminToken?: string,
+): Promise<{ ok: boolean; anchor: OfficialAnchor }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken?.trim()) headers['x-admin-token'] = adminToken.trim();
+  const res = await fetch('/api/admin/cases/verify-boe', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ boeId }),
+  });
+  const payload = (await res.json()) as { ok?: boolean; anchor?: OfficialAnchor; error?: string };
+  if (!res.ok || !payload.anchor) {
+    throw new Error(payload.error ?? `Error al verificar ${boeId} (${res.status})`);
+  }
+  return { ok: true, anchor: payload.anchor };
+}
+
+export async function submitCaseIntake(
+  body: CaseIntakePayload,
+  adminToken?: string,
+): Promise<{
+  ok: boolean;
+  case: { id: number; slug: string; title: string };
+  event: { id: number; title: string };
+  queueId: number | null;
+  verifiedAnchorsCount: number;
+}> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken?.trim()) headers['x-admin-token'] = adminToken.trim();
+  const res = await fetch('/api/admin/cases/intake', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    case?: { id: number; slug: string; title: string };
+    event?: { id: number; title: string };
+    queueId?: number | null;
+    verifiedAnchorsCount?: number;
+  };
+  if (!res.ok || !payload.ok || !payload.case || !payload.event) {
+    throw new Error(payload.error ?? `Error al registrar entrada (${res.status})`);
+  }
+  return {
+    ok: true,
+    case: payload.case,
+    event: payload.event,
+    queueId: payload.queueId ?? null,
+    verifiedAnchorsCount: payload.verifiedAnchorsCount ?? 0,
+  };
+}
+
+// --- Fase 1.6: Comparecencias y declaraciones públicas ---
+
+export type StatementKind =
+  | 'press_conference'
+  | 'interview'
+  | 'official_note'
+  | 'parliamentary_press'
+  | 'speech';
+
+export type StatementVerificationTier =
+  | 'institutional_transcript'
+  | 'party_primary_record'
+  | 'press_agency_quote'
+  | 'media_report';
+
+export type StatementQuoteStatus = 'pending' | 'verified' | 'partial' | 'unverified' | 'no_quote';
+export type StatementUrlStatus = 'verified' | 'redirect' | 'pending_url';
+export type StatementRelationType =
+  | 'reaffirms'
+  | 'softens'
+  | 'contradicts_rhetoric'
+  | 'clarifies'
+  | 'contextual';
+
+export interface StatementSummaryRow {
+  id: number;
+  speaker: string;
+  speakerRole: string | null;
+  partySlug: string | null;
+  partyShortName: string | null;
+  partyColor: string | null;
+  statementKind: StatementKind;
+  verificationTier: StatementVerificationTier;
+  eventDate: string;
+  title: string;
+  summary: string;
+  verbatimQuote: string | null;
+  quoteVerificationStatus: StatementQuoteStatus;
+  policyArea: string;
+  canonicalUrl: string | null;
+  urlStatus: StatementUrlStatus;
+  mediaUrl: string | null;
+  mediaTimestampSec: number | null;
+  transcriptSha256: string | null;
+  sourceName: string | null;
+  additionalSources: CaseEventAdditionalSource[];
+  reviewStatus: string;
+  intakeOrigin: string;
+  contrastLinksCount: number;
+  contrastLinksApprovedCount: number;
+}
+
+export interface StatementsListResponse extends PaginatedResponse<StatementSummaryRow> {
+  facets: {
+    byParty: Array<{ slug: string; shortName: string; colorHex: string; count: number }>;
+    byTier: Array<{ tier: string; count: number }>;
+  };
+}
+
+export interface StatementContrastLinkRow {
+  id: number;
+  relationType: StatementRelationType;
+  score: string;
+  rationale: string;
+  reviewStatus: string;
+  analysisProvider: string | null;
+  analysisModel: string | null;
+  commitmentId: number;
+  commitmentCode: string;
+  commitmentSummary: string;
+  commitmentQuote: string;
+  commitmentPage: number | null;
+  commitmentPolicyArea: string;
+  fulfillmentStatus: string;
+  commitmentPartySlug: string;
+  commitmentPartyShortName: string;
+  commitmentPartyColor: string;
+}
+
+export interface StatementDetailResponse {
+  statement: StatementSummaryRow & {
+    quoteVerificationMeta: {
+      similarity: number;
+      checkedAt: string;
+      transcriptSha256?: string | null;
+      note?: string;
+    } | null;
+  };
+  links: StatementContrastLinkRow[];
+}
+
+export interface StatementIntakePayload {
+  speaker: string;
+  speakerRole?: string;
+  partySlug?: string;
+  statementKind: StatementKind;
+  eventDate: string;
+  title: string;
+  summary: string;
+  verbatimQuote?: string;
+  policyArea: string;
+  canonicalUrl?: string;
+  mediaUrl?: string;
+  mediaTimestampSec?: number;
+  sourceSlug?: string;
+  autoPublish?: boolean;
+}
+
+export async function fetchStatements(
+  filters: {
+    party?: string;
+    tier?: string;
+    kind?: string;
+    policyArea?: string;
+    quoteStatus?: string;
+    reviewStatus?: string;
+    from?: string;
+    to?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+): Promise<StatementsListResponse> {
+  const params = new URLSearchParams();
+  if (filters.party && filters.party !== 'all') params.set('party', filters.party);
+  if (filters.tier && filters.tier !== 'all') params.set('tier', filters.tier);
+  if (filters.kind && filters.kind !== 'all') params.set('kind', filters.kind);
+  if (filters.policyArea && filters.policyArea !== 'all') params.set('policyArea', filters.policyArea);
+  if (filters.quoteStatus && filters.quoteStatus !== 'all') {
+    params.set('quoteStatus', filters.quoteStatus);
+  }
+  if (filters.reviewStatus && filters.reviewStatus !== 'all') {
+    params.set('reviewStatus', filters.reviewStatus);
+  }
+  if (filters.from?.trim()) params.set('from', filters.from.trim());
+  if (filters.to?.trim()) params.set('to', filters.to.trim());
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.limit) params.set('limit', String(filters.limit));
+  if (filters.offset) params.set('offset', String(filters.offset));
+  const qs = params.toString();
+  const res = await fetch(`/api/statements${qs ? `?${qs}` : ''}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar comparecencias (${res.status})`);
+  }
+  return (await res.json()) as StatementsListResponse;
+}
+
+export async function fetchStatementDetail(id: number): Promise<StatementDetailResponse> {
+  const res = await fetch(`/api/statements/${id}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar detalle de declaración (${res.status})`);
+  }
+  return (await res.json()) as StatementDetailResponse;
+}
+
+export async function submitStatementIntake(
+  body: StatementIntakePayload,
+  adminToken?: string,
+): Promise<{ ok: boolean; statement: StatementSummaryRow; nextStep: string }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken?.trim()) headers['x-admin-token'] = adminToken.trim();
+  const res = await fetch('/api/admin/statements/intake', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    statement?: StatementSummaryRow;
+    nextStep?: string;
+  };
+  if (!res.ok || !payload.ok || !payload.statement) {
+    throw new Error(payload.error ?? `Error al registrar declaración (${res.status})`);
+  }
+  return {
+    ok: true,
+    statement: payload.statement,
+    nextStep: payload.nextStep ?? '',
+  };
+}
+
+export async function submitStatementDecision(
+  id: number,
+  body: {
+    action: 'approve' | 'reject';
+    quoteVerificationStatus?: 'verified' | 'partial' | 'unverified';
+    canonicalUrl?: string;
+    mediaUrl?: string;
+  },
+  adminToken?: string,
+): Promise<{ ok: boolean; statement: StatementSummaryRow }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken?.trim()) headers['x-admin-token'] = adminToken.trim();
+  const res = await fetch(`/api/admin/statements/${id}/decision`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    statement?: StatementSummaryRow;
+  };
+  if (!res.ok || !payload.ok || !payload.statement) {
+    throw new Error(payload.error ?? `Error al actualizar declaración (${res.status})`);
+  }
+  return { ok: true, statement: payload.statement };
+}
+
+// --- Fase 1.7: Indicadores técnicos y evolución del país ---
+
+export type IndicatorCategory =
+  | 'empleo'
+  | 'macro'
+  | 'fiscal'
+  | 'precios_vivienda'
+  | 'medios_publicos';
+
+export type IndicatorFrequency = 'daily' | 'monthly' | 'quarterly' | 'annual';
+export type IndicatorPolarity = 'higher_better' | 'lower_better' | 'neutral';
+
+export interface IndicatorObservationPoint {
+  id?: number;
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+  value: number;
+  yoyChange: number | null;
+  isProvisional: boolean;
+  sourceUrl: string | null;
+  notes: string | null;
+  fetchedAt?: string;
+}
+
+export interface IndicatorSummaryRow {
+  id: number;
+  slug: string;
+  name: string;
+  shortName: string;
+  category: IndicatorCategory;
+  unit: string;
+  frequency: IndicatorFrequency;
+  polarity: IndicatorPolarity;
+  sourceSeriesCode: string | null;
+  methodologyNote: string | null;
+  isIndustryMetric: boolean;
+  displayOrder: number;
+  sourceSlug: string | null;
+  sourceName: string | null;
+  sourceType: string | null;
+  sourceBaseUrl: string | null;
+  observationsCount: number;
+  latest: IndicatorObservationPoint | null;
+  previous: { periodKey: string; value: number } | null;
+  baseline29n: { periodKey: string; value: number } | null;
+  deltaFromBaseline: number | null;
+  sparkline: Array<{ periodKey: string; periodStart: string; value: number }>;
+}
+
+export interface IndicatorsListResponse {
+  data: IndicatorSummaryRow[];
+  governmentTerms: GovernmentTermRow[];
+}
+
+export interface IndicatorSeriesResponse {
+  indicator: Omit<
+    IndicatorSummaryRow,
+    'observationsCount' | 'latest' | 'previous' | 'baseline29n' | 'deltaFromBaseline' | 'sparkline'
+  >;
+  baseline29n: { periodKey: string; value: number } | null;
+  deltaFromBaseline: number | null;
+  observations: IndicatorObservationPoint[];
+  governmentTerms: GovernmentTermRow[];
+}
+
+export async function fetchIndicators(category?: string): Promise<IndicatorsListResponse> {
+  const qs = category && category !== 'all' ? `?category=${encodeURIComponent(category)}` : '';
+  const res = await fetch(`/api/indicators${qs}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar indicadores (${res.status})`);
+  }
+  return (await res.json()) as IndicatorsListResponse;
+}
+
+export async function fetchIndicatorSeries(slug: string): Promise<IndicatorSeriesResponse> {
+  const res = await fetch(`/api/indicators/${encodeURIComponent(slug)}/series`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar serie de ${slug} (${res.status})`);
+  }
+  return (await res.json()) as IndicatorSeriesResponse;
+}
+
+export async function upsertIndicatorObservation(
+  slug: string,
+  body: {
+    periodKey: string;
+    value: number;
+    isProvisional?: boolean;
+    sourceUrl?: string;
+    notes?: string;
+  },
+  adminToken?: string,
+): Promise<{ ok: boolean }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken?.trim()) headers['x-admin-token'] = adminToken.trim();
+  const res = await fetch(`/api/admin/indicators/${encodeURIComponent(slug)}/observations`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  const payload = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || !payload.ok) {
+    throw new Error(payload.error ?? `Error al guardar observación (${res.status})`);
+  }
+  return { ok: true };
 }

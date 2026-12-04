@@ -10,15 +10,28 @@ import {
   type BoeActRow,
   type BoeQuoteVerificationMeta,
   type BoeQuoteVerificationStatus,
+  type CaseEventVerificationTier,
   type CommitmentRow,
   type ImportanceLevel,
+  type OfficialAnchor,
   type OverviewResponse,
   type QuoteVerificationMeta,
   type QuoteVerificationStatus,
   type ReviewQueueItem,
+  type StatementQuoteStatus,
+  type StatementRelationType,
+  type StatementVerificationTier,
 } from './api';
+import { CasesTab, VERIFICATION_TIER_META } from './CasesTab';
 import { CompareTab } from './CompareTab';
 import { FulfillmentTab } from './FulfillmentTab';
+import { IndicatorsTab } from './IndicatorsTab';
+import {
+  STATEMENT_QUOTE_META,
+  STATEMENT_RELATION_META,
+  STATEMENT_TIER_META,
+  StatementsTab,
+} from './StatementsTab';
 
 type Tab =
   | 'resumen'
@@ -27,6 +40,9 @@ type Tab =
   | 'comparador'
   | 'cumplimiento'
   | 'boe'
+  | 'casos'
+  | 'comparecencias'
+  | 'indicadores'
   | 'fuentes'
   | 'cola';
 
@@ -256,7 +272,15 @@ interface ReviewCardProps {
       verbatimQuote?: string;
       pageNumber?: number | null;
       importanceLevel?: ImportanceLevel;
-      relationType?: 'enacts' | 'advances' | 'partial' | 'contradicts' | 'related';
+      relationType?:
+        | 'enacts'
+        | 'advances'
+        | 'partial'
+        | 'contradicts'
+        | 'related'
+        | StatementRelationType;
+      title?: string;
+      verificationTier?: CaseEventVerificationTier;
     };
   }) => Promise<void>;
 }
@@ -284,6 +308,33 @@ function ReviewCard({
     ((readStringField(payload, 'importanceLevel') as ImportanceLevel) || 'medium');
 
   const isMatchTask = item.taskType === 'commitment_match';
+  const isNewsTask = item.taskType === 'news_linking';
+  const isStatementTask = item.taskType === 'statement_contrast';
+  const initialTitle = readStringField(payload, 'title');
+  const initialVerificationTier = (readStringField(payload, 'verificationTier') ||
+    'press_only') as CaseEventVerificationTier;
+  const statementSpeaker = readStringField(payload, 'speaker');
+  const statementSpeakerRole = readStringField(payload, 'speakerRole');
+  const statementTitle = readStringField(payload, 'statementTitle');
+  const statementSummary = readStringField(payload, 'statementSummary');
+  const statementTier = (readStringField(payload, 'verificationTier') ||
+    'media_report') as StatementVerificationTier;
+  const statementQuoteStatus = (readStringField(payload, 'quoteVerificationStatus') ||
+    'no_quote') as StatementQuoteStatus;
+  const statementUrl = readStringField(payload, 'mediaUrl') || readStringField(payload, 'canonicalUrl');
+  const statementCommitmentCode = readStringField(payload, 'commitmentCode');
+  const statementCommitmentParty = readStringField(payload, 'commitmentPartyShortName');
+  const statementCommitmentSummary = readStringField(payload, 'commitmentSummary');
+  const statementCommitmentQuote = readStringField(payload, 'commitmentQuote');
+  const statementCommitmentPage = readNumberField(payload, 'commitmentPage');
+  const initialStatementRelation = (readStringField(payload, 'relationType') ||
+    'contextual') as StatementRelationType;
+  const newsCaseTitle = readStringField(payload, 'caseTitle');
+  const newsSourceName = readStringField(payload, 'sourceName');
+  const newsCanonicalUrl = readStringField(payload, 'canonicalUrl');
+  const newsOfficialAnchors = Array.isArray(payload.officialAnchors)
+    ? (payload.officialAnchors as OfficialAnchor[])
+    : [];
   const initialRelationType = (readStringField(payload, 'relationType') || 'related') as
     | 'enacts'
     | 'advances'
@@ -312,6 +363,11 @@ function ReviewCard({
   const [pageNumber, setPageNumber] = useState(initialPage);
   const [importanceLevel, setImportanceLevel] = useState<ImportanceLevel>(initialImportance);
   const [relationType, setRelationType] = useState(initialRelationType);
+  const [statementRelation, setStatementRelation] =
+    useState<StatementRelationType>(initialStatementRelation);
+  const [newsTitle, setNewsTitle] = useState(initialTitle);
+  const [newsVerificationTier, setNewsVerificationTier] =
+    useState<CaseEventVerificationTier>(initialVerificationTier);
   const [reviewerNotes, setReviewerNotes] = useState(item.reviewerNotes ?? '');
 
   useEffect(() => {
@@ -322,12 +378,19 @@ function ReviewCard({
 
   const isDirty = isMatchTask
     ? relationType !== initialRelationType
-    : policyArea !== initialPolicyArea ||
-      actionType !== initialActionType ||
-      summary !== initialSummary ||
-      verbatimQuote !== initialQuote ||
-      pageNumber !== initialPage ||
-      importanceLevel !== initialImportance;
+    : isStatementTask
+      ? statementRelation !== initialStatementRelation
+      : isNewsTask
+        ? newsTitle !== initialTitle ||
+          summary !== initialSummary ||
+          newsVerificationTier !== initialVerificationTier ||
+          policyArea !== initialPolicyArea
+        : policyArea !== initialPolicyArea ||
+          actionType !== initialActionType ||
+          summary !== initialSummary ||
+          verbatimQuote !== initialQuote ||
+          pageNumber !== initialPage ||
+          importanceLevel !== initialImportance;
 
   const statusMeta = REVIEW_STATUS_META[item.status] ?? { label: item.status, tone: 'muted' };
   const partyShortName = item.partyShortName ?? readStringField(payload, 'partyShortName');
@@ -423,15 +486,198 @@ function ReviewCard({
         </div>
       )}
 
-      {!isMatchTask && reasons.length > 0 && !editing && (
+      {isNewsTask && (
+        <div className="boe-box">
+          <div className="item-meta" style={{ marginBottom: '0.35rem' }}>
+            <span className="badge" style={{ background: '#143d59', color: '#fff' }}>
+              Caso / Radar contextual
+            </span>
+            <span
+              className={`badge ${
+                VERIFICATION_TIER_META[newsVerificationTier]?.cls ?? 'muted'
+              }`}
+            >
+              {VERIFICATION_TIER_META[newsVerificationTier]?.label ?? newsVerificationTier}
+            </span>
+            {newsSourceName && <span className="muted">Fuente: {newsSourceName}</span>}
+            {newsCanonicalUrl && (
+              <a href={newsCanonicalUrl} target="_blank" rel="noreferrer">
+                Ver enlace original ↗
+              </a>
+            )}
+          </div>
+          {newsCaseTitle && (
+            <div className="muted" style={{ fontSize: '0.82rem', marginBottom: '0.25rem' }}>
+              Caso: <strong>{newsCaseTitle}</strong>
+            </div>
+          )}
+          <div>
+            <strong>{newsTitle}</strong>
+          </div>
+          {newsOfficialAnchors.length > 0 && (
+            <div className="anchor-list" style={{ marginTop: '0.45rem' }}>
+              {newsOfficialAnchors.map((a, idx) => (
+                <div key={`${a.externalId}-${idx}`} className="anchor-chip">
+                  <span
+                    className={`badge ${
+                      a.verificationStatus === 'verified_aeboe' ? 'ok' : 'muted'
+                    }`}
+                  >
+                    {a.verificationStatus === 'verified_aeboe' ? '✓ XML AEBOE' : a.kind.toUpperCase()}
+                  </span>
+                  <code>{a.externalId}</code>
+                  {a.xmlSha256 && <span className="muted">SHA-256 {a.xmlSha256.slice(0, 10)}…</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {isStatementTask && (
+        <div className="boe-box">
+          <div className="item-meta" style={{ marginBottom: '0.35rem' }}>
+            <span className="badge" style={{ background: '#143d59', color: '#fff' }}>
+              Contraste Comparecencia ↔ Programa 29-N
+            </span>
+            <span className={`badge ${STATEMENT_TIER_META[statementTier]?.cls ?? 'muted'}`}>
+              {STATEMENT_TIER_META[statementTier]?.label ?? statementTier}
+            </span>
+            <span className={`badge ${STATEMENT_QUOTE_META[statementQuoteStatus]?.tone ?? 'muted'}`}>
+              {STATEMENT_QUOTE_META[statementQuoteStatus]?.label ?? statementQuoteStatus}
+            </span>
+            <span
+              className={`badge ${STATEMENT_RELATION_META[statementRelation]?.tone ?? 'muted'}`}
+            >
+              {STATEMENT_RELATION_META[statementRelation]?.label ?? statementRelation}
+            </span>
+            {statementUrl && (
+              <a href={statementUrl} target="_blank" rel="noreferrer">
+                Ver fuente / corte ↗
+              </a>
+            )}
+          </div>
+          <div>
+            <strong>
+              {statementSpeaker}
+              {statementSpeakerRole ? ` (${statementSpeakerRole})` : ''}:
+            </strong>{' '}
+            {statementTitle}
+          </div>
+          {statementSummary && (
+            <div className="muted" style={{ marginTop: '0.25rem', fontSize: '0.84rem' }}>
+              {statementSummary}
+            </div>
+          )}
+          <div className="boe-quote" style={{ marginTop: '0.45rem' }}>
+            <div className="boe-quote-meta">
+              <strong>
+                Compromiso {statementCommitmentParty} {statementCommitmentCode}
+              </strong>
+              {statementCommitmentPage && <span>Pág. {statementCommitmentPage}</span>}
+              <span className="muted">No altera fulfillment_status</span>
+            </div>
+            <div>{statementCommitmentSummary}</div>
+            {statementCommitmentQuote && (
+              <div style={{ marginTop: '0.2rem', fontStyle: 'italic' }}>
+                «{statementCommitmentQuote}»
+              </div>
+            )}
+          </div>
+          {matchRationale && (
+            <div className="muted" style={{ marginTop: '0.35rem', fontSize: '0.82rem' }}>
+              {matchRationale}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isMatchTask && !isNewsTask && !isStatementTask && reasons.length > 0 && !editing && (
         <p className="reasons-line">Señales de relevancia: {reasons.join(' · ')}</p>
       )}
 
       {!editing ? (
-        <>
-          <p className="item-summary">{summary || '(Sin resumen)'}</p>
-          {verbatimQuote && <blockquote className="quote">«{verbatimQuote}»</blockquote>}
-        </>
+        isStatementTask ? (
+          verbatimQuote ? (
+            <blockquote className="quote">«{verbatimQuote}»</blockquote>
+          ) : null
+        ) : (
+          <>
+            <p className="item-summary">{summary || '(Sin resumen)'}</p>
+            {verbatimQuote && <blockquote className="quote">«{verbatimQuote}»</blockquote>}
+          </>
+        )
+      ) : isStatementTask ? (
+        <div className="review-editor">
+          <div className="review-grid">
+            <label className="field">
+              Relación discursiva con el compromiso (no altera cumplimiento)
+              <select
+                className="select"
+                value={statementRelation}
+                onChange={(e) => setStatementRelation(e.target.value as StatementRelationType)}
+              >
+                {Object.entries(STATEMENT_RELATION_META).map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      ) : isNewsTask ? (
+        <div className="review-editor">
+          <div className="review-grid">
+            <label className="field">
+              Nivel de respaldo oficial
+              <select
+                className="select"
+                value={newsVerificationTier}
+                onChange={(e) =>
+                  setNewsVerificationTier(e.target.value as CaseEventVerificationTier)
+                }
+              >
+                {Object.entries(VERIFICATION_TIER_META).map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Área temática
+              <select
+                className="select"
+                value={policyArea}
+                onChange={(e) => setPolicyArea(e.target.value)}
+              >
+                {Object.entries(POLICY_AREA_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="field">
+            Titular del hito
+            <input
+              className="input"
+              value={newsTitle}
+              onChange={(e) => setNewsTitle(e.target.value)}
+            />
+          </label>
+          <label className="field" style={{ marginTop: '0.5rem' }}>
+            Resumen neutro
+            <textarea
+              className="textarea"
+              rows={3}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+            />
+          </label>
+        </div>
       ) : isMatchTask ? (
         <div className="review-editor">
           <p className="item-summary">{summary}</p>
@@ -572,14 +818,23 @@ function ReviewCard({
                     reviewerNotes: reviewerNotes || undefined,
                     editedPayload: isMatchTask
                       ? { relationType }
-                      : {
-                          policyArea,
-                          actionType,
-                          summary,
-                          verbatimQuote,
-                          pageNumber: pageNumber ? Number(pageNumber) : null,
-                          importanceLevel,
-                        },
+                      : isStatementTask
+                        ? { relationType: statementRelation }
+                        : isNewsTask
+                          ? {
+                              title: newsTitle,
+                              summary,
+                              verificationTier: newsVerificationTier,
+                              policyArea,
+                            }
+                          : {
+                              policyArea,
+                              actionType,
+                              summary,
+                              verbatimQuote,
+                              pageNumber: pageNumber ? Number(pageNumber) : null,
+                              importanceLevel,
+                            },
                   })
                 }
               >
@@ -1008,7 +1263,25 @@ export function App() {
               ['comparador', 'Comparador'],
               ['cumplimiento', 'Cumplimiento'],
               ['boe', 'BOE'],
-              ['fuentes', 'Fuentes oficiales'],
+              [
+                'casos',
+                data && data.stats.casesCount > 0
+                  ? `Casos / Radar (${data.stats.casesCount})`
+                  : 'Casos / Radar',
+              ],
+              [
+                'comparecencias',
+                data && data.stats.statementsCount > 0
+                  ? `Comparecencias (${data.stats.statementsCount})`
+                  : 'Comparecencias',
+              ],
+              [
+                'indicadores',
+                data && data.stats.indicatorsCount > 0
+                  ? `Indicadores (${data.stats.indicatorsCount})`
+                  : 'Indicadores',
+              ],
+              ['fuentes', 'Fuentes'],
               [
                 'cola',
                 data && data.stats.pendingReviewsCount > 0
@@ -1720,33 +1993,106 @@ export function App() {
               </section>
             )}
 
+            {tab === 'casos' && (
+              <CasesTab
+                policyAreaLabels={POLICY_AREA_LABELS}
+                fulfillmentLabels={FULFILLMENT_STATUS_LABELS}
+                sources={data.sources}
+                parties={data.parties}
+                adminToken={adminToken}
+                onDataChanged={() => {
+                  void loadOverview();
+                }}
+              />
+            )}
+
+            {tab === 'comparecencias' && (
+              <StatementsTab
+                policyAreaLabels={POLICY_AREA_LABELS}
+                fulfillmentLabels={FULFILLMENT_STATUS_LABELS}
+                sources={data.sources}
+                parties={data.parties}
+                adminToken={adminToken}
+                onDataChanged={() => {
+                  void loadOverview();
+                }}
+              />
+            )}
+
+            {tab === 'indicadores' && (
+              <IndicatorsTab
+                adminToken={adminToken}
+                onDataChanged={() => {
+                  void loadOverview();
+                }}
+              />
+            )}
+
             {tab === 'fuentes' && (
               <section className="card">
                 <div className="card-head">
                   <div>
-                    <h2>Registro de fuentes oficiales y fiscalizadoras</h2>
+                    <h2>Registro de fuentes oficiales y de contexto</h2>
                     <p className="muted">
-                      Toda norma, votación, contrato, subvención o serie económica apunta a una de
-                      estas fuentes primarias.
+                      Separación estricta: toda norma, votación, contrato o cumplimiento se apoya
+                      en <strong>fuentes primarias oficiales</strong>. Las agencias y medios solo
+                      aportan contexto y seguimiento en la pestaña <strong>Casos / Radar</strong>.
                     </p>
                   </div>
                 </div>
+                <h3 style={{ marginTop: '0.5rem' }}>Fuentes oficiales primarias y órganos fiscalizadores</h3>
                 <div className="source-grid">
-                  {data.sources.map((src) => (
-                    <article key={src.slug} className="source-item">
-                      <div className="source-top">
-                        <strong>{src.name}</strong>
-                        <span className="badge ok">
-                          {SOURCE_TYPE_LABEL[src.sourceType] ?? src.sourceType}
-                        </span>
-                      </div>
-                      <p className="muted">{src.description}</p>
-                      <a href={src.baseUrl} target="_blank" rel="noreferrer">
-                        {src.baseUrl}
-                      </a>
-                    </article>
-                  ))}
+                  {data.sources
+                    .filter(
+                      (src) =>
+                        src.sourceType === 'official_primary' ||
+                        src.sourceType === 'institutional_audit',
+                    )
+                    .map((src) => (
+                      <article key={src.slug} className="source-item">
+                        <div className="source-top">
+                          <strong>{src.name}</strong>
+                          <span className="badge ok">
+                            {SOURCE_TYPE_LABEL[src.sourceType] ?? src.sourceType}
+                          </span>
+                        </div>
+                        <p className="muted">{src.description}</p>
+                        <a href={src.baseUrl} target="_blank" rel="noreferrer">
+                          {src.baseUrl}
+                        </a>
+                      </article>
+                    ))}
                 </div>
+
+                {data.sources.some(
+                  (src) => src.sourceType === 'press_agency' || src.sourceType === 'media',
+                ) && (
+                  <>
+                    <h3 style={{ marginTop: '1.5rem' }}>
+                      Agencias y medios de contexto informativo (solo metadatos y enlace)
+                    </h3>
+                    <div className="source-grid">
+                      {data.sources
+                        .filter(
+                          (src) => src.sourceType === 'press_agency' || src.sourceType === 'media',
+                        )
+                        .map((src) => (
+                          <article key={src.slug} className="source-item">
+                            <div className="source-top">
+                              <strong>{src.name}</strong>
+                              <span className="badge warn">
+                                {SOURCE_TYPE_LABEL[src.sourceType] ?? src.sourceType}
+                              </span>
+                            </div>
+                            <p className="muted">{src.description}</p>
+                            <a href={src.baseUrl} target="_blank" rel="noreferrer">
+                              {src.baseUrl}
+                            </a>
+                          </article>
+                        ))}
+                    </div>
+                  </>
+                )}
               </section>
             )}
 
@@ -1791,6 +2137,8 @@ export function App() {
                     <option value="all">Todas las tareas</option>
                     <option value="manifesto_extraction">Extracción de programas</option>
                     <option value="commitment_match">Cruces BOE ↔ Compromisos</option>
+                    <option value="news_linking">Casos / Noticias (Fase 1.5)</option>
+                    <option value="statement_contrast">Comparecencias ↔ Programas (Fase 1.6)</option>
                   </select>
 
                   <select

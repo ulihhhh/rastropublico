@@ -1,0 +1,204 @@
+{
+  "case": {
+    "slug": "palantir-defensa-sifas",
+    "title": "Contrato Palantir — Ministerio de Defensa (SIFAS / CIFAS)",
+    "summary": "Seguimiento longitudinal de la contratación del software de fusión y análisis de inteligencia Palantir Gotham por el Estado Mayor de la Defensa (EMAD/CIFAS): desde la prueba de concepto de 2022 y el contrato principal de 2023 publicados en el BOE Sección V hasta la directriz política de no renovación de 2026 y la prórroga clasificada publicada por la prensa en diciembre de 2026.",
+    "policyArea": "seguridad_defensa",
+    "status": "active",
+    "nextMilestoneAt": "2029-11-30T00:00:00Z",
+    "nextMilestoneLabel": "Vencimiento estimado de la prórroga de 3 años reportada por prensa (pendiente de confirmación o comparecencia parlamentaria)",
+    "tags": [
+      "seguridad_defensa",
+      "contratacion_publica",
+      "soberania_tecnologica",
+      "secretos_oficiales",
+      "sepi"
+    ],
+    "notes": "Caso piloto de Fase 1.5 que combina rastro oficial verificable en AEBOE (BOE-B-2022-38392 y BOE-B-2023-33369) con cobertura periodística atribuida en los hitos sin asiento público."
+  },
+  "organizations": [
+    {
+      "name": "Palantir Technologies Spain, S.L.",
+      "taxId": "B87858502",
+      "orgType": "company",
+      "countryCode": "ES",
+      "isIbex35": false,
+      "isStateOwned": false,
+      "role": "contractor",
+      "rationale": "Filial española adjudicataria de los contratos de 2022 (prueba de concepto) y 2023 (implantación SIFAS / Palantir Gotham)."
+    },
+    {
+      "name": "Estado Mayor de la Defensa — CIFAS / EMAD",
+      "taxId": null,
+      "orgType": "public_body",
+      "countryCode": "ES",
+      "isIbex35": false,
+      "isStateOwned": true,
+      "role": "contracting_body",
+      "rationale": "Jefatura de Asuntos Económicos del EMAD (órgano contratante) y Centro de Inteligencia de las Fuerzas Armadas (CIFAS, usuario operativo)."
+    },
+    {
+      "name": "Indra Sistemas, S.A.",
+      "taxId": "A28599033",
+      "orgType": "public_company",
+      "countryCode": "ES",
+      "isIbex35": true,
+      "isStateOwned": true,
+      "bmeTicker": "IDR",
+      "role": "alternative_provider",
+      "rationale": "Participada por la SEPI y cotizada en el IBEX 35; señalada por el Ejecutivo como alternativa industrial nacional mediante su plataforma IndraMind."
+    },
+    {
+      "name": "Telefónica, S.A.",
+      "taxId": "A28015865",
+      "orgType": "public_company",
+      "countryCode": "ES",
+      "isIbex35": true,
+      "isStateOwned": true,
+      "bmeTicker": "TEF",
+      "role": "mentioned",
+      "rationale": "Empresa participada por la SEPI citada en la directriz de 2026 para limitar acuerdos con Palantir y explorar capacidades nacionales."
+    }
+  ],
+  "parties": [
+    {
+      "slug": "psoe",
+      "role": "government",
+      "rationale": "Gobierno central responsable del Ministerio de Defensa (adjudicación de 2023 en funciones, directriz política de no renovación en 2026 y Ejecutivo en funciones tras el 29-N)."
+    },
+    {
+      "slug": "frente-amplio",
+      "role": "critic",
+      "rationale": "Formaciones integradas en el espacio (Sumar / IU) registraron iniciativas y peticiones de comparecencia en el Congreso cuestionando la dependencia tecnológica y criticando la prórroga."
+    },
+    {
+      "slug": "erc",
+      "role": "critic",
+      "rationale": "Grupo que solicitó explicaciones parlamentarias sobre la contratación de software de inteligencia militar y sus garantías."
+    }
+  ],
+  "events": [
+    {
+      "entryKind": "official_record",
+      "verificationTier": "primary_official",
+      "eventDate": "2022-12-09T08:00:00Z",
+      "title": "Formalización de la prueba de concepto de fusión y análisis de inteligencia (SIFAS)",
+      "summary": "La Jefatura de Asuntos Económicos del Estado Mayor de la Defensa formaliza con Palantir Technologies Spain, S.L. una prueba de concepto por 256.200 € mediante procedimiento negociado sin publicidad (oferta única), adjudicada el 18 de noviembre de 2022 y publicada en BOE Sección V.",
+      "sourceSlug": "boe",
+      "canonicalUrl": "https://www.boe.es/diario_boe/txt.php?id=BOE-B-2022-38392",
+      "officialAnchors": [
+        {
+          "kind": "boe_b",
+          "externalId": "BOE-B-2022-38392",
+          "url": "https://www.boe.es/diario_boe/txt.php?id=BOE-B-2022-38392",
+          "publishedAt": "2022-12-09",
+          "department": "Ministerio de Defensa",
+          "amountEur": 256200,
+          "procedure": "Negociado sin publicidad",
+          "contractorName": "Palantir Technologies Spain, S.L.",
+          "contractorTaxId": "B87858502",
+          "note": "Expediente 2022/SP02002001/002246E — Prueba de concepto inicial"
+        },
+        {
+          "kind": "placsp",
+          "externalId": "2022/SP02002001/002246E",
+          "url": "https://contrataciondelestado.es",
+          "note": "Ancla de expediente PLACSP lista para reconciliación en Fase 3"
+        }
+      ]
+    },
+    {
+      "entryKind": "official_record",
+      "verificationTier": "primary_official",
+      "eventDate": "2023-11-13T08:00:00Z",
+      "title": "Formalización del contrato principal SIFAS con Palantir (16,54 M€ sin IVA / 20,01 M€ con IVA)",
+      "summary": "Publicación en BOE núm. 271 del contrato principal de 3 años adjudicado el 10 de octubre de 2023 (formalizado el 6 de noviembre) por procedimiento negociado sin publicidad y oferta única para implantar la plataforma de inteligencia Palantir Gotham en el SIFAS. El valor de oferta sin IVA es de 16.540.000 € (20.013.400 € de presupuesto base con IVA).",
+      "sourceSlug": "boe",
+      "canonicalUrl": "https://www.boe.es/diario_boe/txt.php?id=BOE-B-2023-33369",
+      "additionalSources": [
+        {
+          "name": "Newtral",
+          "sourceSlug": "newtral",
+          "url": "https://www.newtral.es",
+          "angle": "Análisis del procedimiento negociado sin publicidad y críticas de expertos en contratación pública."
+        }
+      ],
+      "officialAnchors": [
+        {
+          "kind": "boe_b",
+          "externalId": "BOE-B-2023-33369",
+          "url": "https://www.boe.es/diario_boe/txt.php?id=BOE-B-2023-33369",
+          "publishedAt": "2023-11-13",
+          "department": "Ministerio de Defensa",
+          "amountEur": 16540000,
+          "procedure": "Negociado sin publicidad",
+          "contractorName": "Palantir Technologies Spain, S.L.",
+          "contractorTaxId": "B87858502",
+          "note": "Expediente 2023/SP02002001/00001311E — Vigencia inicial 3 años (noviembre 2023 – noviembre 2026)"
+        },
+        {
+          "kind": "placsp",
+          "externalId": "2023/SP02002001/00001311E",
+          "url": "https://contrataciondelestado.es",
+          "note": "Ancla de expediente PLACSP lista para reconciliación en Fase 3"
+        }
+      ]
+    },
+    {
+      "entryKind": "press_report",
+      "verificationTier": "press_only",
+      "eventDate": "2026-07-15T08:00:00Z",
+      "title": "Directriz interna de Moncloa para evitar nuevos contratos con Palantir en empresas SEPI",
+      "summary": "Según adelantó El Confidencial y recogió Xataka, Moncloa trasladó instrucciones internas para evitar nuevos acuerdos con Palantir en compañías públicas y participadas por la SEPI (como Indra, Navantia o Telefónica) por criterios de soberanía tecnológica, mientras el contrato de 2023 con el CIFAS seguía en vigor.",
+      "sourceSlug": "el-confidencial",
+      "canonicalUrl": "https://www.elconfidencial.com",
+      "additionalSources": [
+        {
+          "name": "Xataka",
+          "sourceSlug": "xataka",
+          "url": "https://www.xataka.com",
+          "publishedAt": "2026-07",
+          "angle": "Contexto tecnológico sobre soberanía digital y alternativas industriales en España."
+        }
+      ],
+      "officialAnchors": []
+    },
+    {
+      "entryKind": "press_report",
+      "verificationTier": "press_only",
+      "eventDate": "2026-11-10T08:00:00Z",
+      "title": "El Ejecutivo señala a Indra (IndraMind) como relevo nacional ante el vencimiento de 2026",
+      "summary": "Según publicó El Confidencial en la antesala del vencimiento del contrato de 2023, el Gobierno planteó sustituir progresivamente las herramientas de Palantir por capacidades nacionales lideradas por Indra a través de su división IndraMind. Informes técnicos militares advertían de que la alternativa nacional aún no alcanzaba la misma madurez operativa.",
+      "sourceSlug": "el-confidencial",
+      "canonicalUrl": "https://www.elconfidencial.com",
+      "officialAnchors": []
+    },
+    {
+      "entryKind": "press_report",
+      "verificationTier": "classified_no_public_record",
+      "eventDate": "2026-12-02T07:00:00Z",
+      "title": "El CIFAS prorroga in extremis por tres años el acuerdo con Palantir bajo secreto oficial",
+      "summary": "Según publica El Confidencial (Agustín Marco), el CIFAS —dependiente del JEMAD— prorrogó el contrato tres años más al vencer el plazo inicial, con el Gobierno en funciones tras el 29-N. Mandos militares justifican la continuidad por falta de alternativa nacional madura; formaciones como IU y Sumar critican la decisión y reclaman explicaciones. Al tramitarse como materia clasificada, no existe asiento público en BOE ni PLACSP.",
+      "sourceSlug": "el-confidencial",
+      "author": "Agustín Marco",
+      "canonicalUrl": "https://www.elconfidencial.com",
+      "additionalSources": [
+        {
+          "name": "El Salto",
+          "sourceSlug": "el-salto",
+          "url": "https://www.elsaltodiario.com",
+          "publishedAt": "2026-12-02",
+          "angle": "Cobertura sobre el carácter clasificado de la prórroga y la ausencia de publicación en el BOE."
+        },
+        {
+          "name": "Infobae España",
+          "sourceSlug": "infobae",
+          "url": "https://www.infobae.com/espana/",
+          "publishedAt": "2026-12-02",
+          "angle": "Reacciones parlamentarias y peticiones de explicaciones en el Congreso."
+        }
+      ],
+      "officialAnchors": []
+    }
+  ]
+}

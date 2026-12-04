@@ -1,0 +1,187 @@
+{
+  "meta": {
+    "title": "Barrido de comparecencias y declaraciones — semana postelectoral 29-nov a 4-dic de 2026",
+    "capturedAt": "2026-12-04",
+    "method": "Búsqueda web asistida (resúmenes con citas a prensa). NO son transcripciones primarias.",
+    "warning": "Todas las entradas son PISTAS: sin URL primaria localizada (url_status=pending_url) y con citas sin verificar (quote_verification_status=unverified). Un humano debe localizar la fuente (Moncloa, canal oficial del partido, RTVE o agencia), pasarla por analyze-statement con la transcripción y solo entonces publicarlas."
+  },
+  "statements": [
+    {
+      "speaker": "Alberto Núñez Feijóo",
+      "speakerRole": "Presidente del PP",
+      "partySlug": "pp",
+      "statementKind": "speech",
+      "eventDate": "2026-11-29T22:00:00Z",
+      "title": "Feijóo en la noche electoral (Génova): Gobierno estable y gobernar para todos",
+      "summary": "Según la prensa, Feijóo celebra los 132 escaños del PP (134 con UPN), apela a un «Gobierno estable» y a «gobernar para todos los españoles».",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Santiago Abascal",
+      "speakerRole": "Presidente de Vox",
+      "partySlug": "vox",
+      "statementKind": "speech",
+      "eventDate": "2026-11-29T23:00:00Z",
+      "title": "Abascal en la sede de Bambú: «Misión cumplida»",
+      "summary": "Según la prensa, Abascal proclama «misión cumplida» tras alcanzar 52 escaños y atribuye la salida de Pedro Sánchez a que «le hemos echado todos juntos».",
+      "verbatimQuote": "¡Misión cumplida!",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Pedro Sánchez",
+      "speakerRole": "Secretario general del PSOE y presidente del Gobierno en funciones",
+      "partySlug": "psoe",
+      "statementKind": "speech",
+      "eventDate": "2026-11-29T23:30:00Z",
+      "title": "Sánchez en Ferraz: «una noche triste para nuestro país» y oposición firme",
+      "summary": "Según la prensa, Sánchez reconoce la derrota, felicita institucionalmente al PP y anuncia una oposición firme frente a un gobierno de derechas: «cuando enciendan la motosierra, nos tendrán enfrente».",
+      "verbatimQuote": "cuando enciendan la motosierra, nos tendrán enfrente",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Pedro Sánchez",
+      "speakerRole": "Secretario general del PSOE y presidente del Gobierno en funciones",
+      "partySlug": "psoe",
+      "statementKind": "press_conference",
+      "eventDate": "2026-11-30T11:00:00Z",
+      "title": "Sánchez anuncia su dimisión como secretario general del PSOE en Ferraz",
+      "summary": "Según la prensa, Sánchez anuncia que deja la Secretaría General del PSOE y la presidencia de la Internacional Socialista y que no recogerá su acta de diputado; el partido pasa a una comisión gestora de transición.",
+      "policyArea": "administracion_publica"
+    },
+    {
+      "speaker": "José Ignacio García",
+      "speakerRole": "Portavoz de Adelante Andalucía",
+      "partySlug": "adelante-andalucia",
+      "statementKind": "press_conference",
+      "eventDate": "2026-11-30T12:00:00Z",
+      "title": "Adelante Andalucía valora su entrada en el Congreso con 4 diputados",
+      "summary": "Según la prensa, García celebra el hito histórico de entrar en el Congreso y promete defender derechos y frenar recortes de la derecha. Fecha exacta por confirmar.",
+      "verbatimQuote": "la clase trabajadora andaluza vuelve a tener voz propia en Madrid",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Santiago Abascal",
+      "speakerRole": "Presidente de Vox",
+      "partySlug": "vox",
+      "statementKind": "press_conference",
+      "eventDate": "2026-12-01T12:00:00Z",
+      "title": "Abascal tras el Comité de Acción Política: Vox como llave y primero el programa, después los cargos",
+      "summary": "Según la prensa, tras el Comité de Acción Política (30-nov/1-dic, fecha por confirmar) Abascal reivindica a Vox como llave de la gobernabilidad, avisa de que su apoyo no es un cheque en blanco y pide no hacer caso de «especulaciones interesadas» sobre ministerios: se negocian primero las medidas.",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Santiago Abascal",
+      "speakerRole": "Presidente de Vox",
+      "partySlug": "vox",
+      "statementKind": "press_conference",
+      "eventDate": "2026-12-01T12:05:00Z",
+      "title": "Vox condiciona su apoyo a la prioridad nacional y a la remigración",
+      "summary": "Según la prensa, Vox exige como mínimos programáticos la prioridad nacional en el acceso a ayudas y prestaciones, y endurecer la política migratoria con expulsiones y medidas de «remigración» vinculadas a la seguridad ciudadana.",
+      "policyArea": "interior_migracion"
+    },
+    {
+      "speaker": "Santiago Abascal",
+      "speakerRole": "Presidente de Vox",
+      "partySlug": "vox",
+      "statementKind": "press_conference",
+      "eventDate": "2026-12-01T12:10:00Z",
+      "title": "Vox exige una bajada generalizada de impuestos, desregulación y derogar la ley de vivienda",
+      "summary": "Según la prensa, Vox condiciona su apoyo a una bajada generalizada de impuestos (IRPF, IVA en productos básicos), una reducción drástica del gasto político y la derogación de normativa anterior como la ley de vivienda.",
+      "policyArea": "economia_fiscalidad"
+    },
+    {
+      "speaker": "Alberto Núñez Feijóo",
+      "speakerRole": "Presidente del PP",
+      "partySlug": "pp",
+      "statementKind": "speech",
+      "eventDate": "2026-12-01T17:00:00Z",
+      "title": "Feijóo ante la Junta Directiva Nacional: «gobernar y no aguantar»; reclama lealtad al Gobierno en funciones",
+      "summary": "Según la prensa, en la Junta Directiva Nacional del PP Feijóo reclama un «Gobierno estable», pide lealtad y responsabilidad al Ejecutivo en funciones y destaca que el PP aporta el 72 % de los diputados del bloque del cambio, sin nombrar explícitamente a Vox.",
+      "verbatimQuote": "gobernar y no aguantar a toda costa",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Alberto Núñez Feijóo",
+      "speakerRole": "Presidente del PP",
+      "partySlug": "pp",
+      "statementKind": "speech",
+      "eventDate": "2026-12-01T17:10:00Z",
+      "title": "Feijóo sitúa el blindaje de las pensiones entre las prioridades de su «contrato con España»",
+      "summary": "Según la prensa, Feijóo incluye «garantizar las pensiones actuales y futuras» como sexto punto de sus prioridades económicas, vinculando la sostenibilidad del sistema a empleo y salarios.",
+      "policyArea": "empleo_pensiones"
+    },
+    {
+      "speaker": "Alberto Núñez Feijóo",
+      "speakerRole": "Presidente del PP",
+      "partySlug": "pp",
+      "statementKind": "speech",
+      "eventDate": "2026-12-01T17:15:00Z",
+      "title": "Feijóo recuerda las líneas fiscales de su programa: IRPF, exención al SMI, jóvenes e IVA de alimentos",
+      "summary": "Según la prensa, Feijóo recuerda su plan de «Reconstrucción Nacional»: deflactar el IRPF, subir mínimos personales y familiares, garantizar que quien cobre el SMI no tribute, reducir el IRPF a menores de 35 años y mantener un IVA del 0 % en alimentos básicos. Se contrasta con la exigencia de Vox de recortes mucho más profundos.",
+      "policyArea": "economia_fiscalidad"
+    },
+    {
+      "speaker": "Elma Saiz",
+      "speakerRole": "Ministra y portavoz del Gobierno en funciones",
+      "partySlug": "psoe",
+      "statementKind": "press_conference",
+      "sourceSlug": "moncloa",
+      "eventDate": "2026-12-01T11:30:00Z",
+      "title": "Consejo de Ministros en funciones: recurso al TC contra la ley universitaria andaluza",
+      "summary": "Según la prensa y La Moncloa, el Consejo de Ministros en funciones acuerda recurrir ante el Tribunal Constitucional nueve artículos de la ley universitaria de Andalucía por invadir competencias estatales, y la portavoz promete un traspaso de poderes con «responsabilidad, rigor y normalidad democrática».",
+      "verbatimQuote": "responsabilidad, rigor y normalidad democrática",
+      "policyArea": "territorio_ccaa"
+    },
+    {
+      "speaker": "Ignacio Garriga",
+      "speakerRole": "Secretario general de Vox",
+      "partySlug": "vox",
+      "statementKind": "interview",
+      "eventDate": "2026-12-02T10:00:00Z",
+      "title": "Garriga: primero hoja de ruta de cuatro años, después la entrada o no en el Consejo de Ministros",
+      "summary": "Según la prensa, Garriga defiende que «hay un orden que conviene respetar»: primero el acuerdo programático de legislatura, después si Vox entra o no en el Gobierno y con qué carteras; fija diciembre como plazo y cita los pactos autonómicos como precedente. Fecha exacta por confirmar.",
+      "verbatimQuote": "hay un orden que conviene respetar",
+      "policyArea": "otros"
+    },
+    {
+      "speaker": "Arnaldo Otegi",
+      "speakerRole": "Coordinador general de EH Bildu",
+      "partySlug": "eh-bildu",
+      "statementKind": "press_conference",
+      "eventDate": "2026-12-02T12:00:00Z",
+      "title": "Otegi convoca en Gernika (10-ene) a las fuerzas soberanistas y de izquierda frente a PP y Vox",
+      "summary": "Según EFE y otros medios, Otegi anuncia una cita el 10 de enero en Gernika para articular una respuesta conjunta frente al futuro gobierno de PP y Vox, e invita también a PNV y Junts. Fecha de la rueda de prensa por confirmar.",
+      "policyArea": "territorio_ccaa"
+    },
+    {
+      "speaker": "Dirección de ERC",
+      "speakerRole": "Esquerra Republicana de Catalunya",
+      "partySlug": "erc",
+      "statementKind": "official_note",
+      "eventDate": "2026-12-02T15:00:00Z",
+      "title": "ERC confirma que acudirá a Gernika y alerta de una ofensiva recentralizadora",
+      "summary": "Según la prensa, ERC confirma su asistencia a la cita de Gernika y defiende blindar alianzas soberanistas ante una ofensiva «recentralizadora», con cautela ante coaliciones estatales demasiado complejas. Fecha por confirmar.",
+      "policyArea": "territorio_ccaa"
+    },
+    {
+      "speaker": "Ester Muñoz",
+      "speakerRole": "Portavoz del Grupo Popular en el Congreso",
+      "partySlug": "pp",
+      "statementKind": "interview",
+      "eventDate": "2026-12-04T08:00:00Z",
+      "title": "Ester Muñoz (Antena 3): acuerdo programático primero, Gobierno operativo en enero y presupuestos",
+      "summary": "Según la prensa, Muñoz asegura que el PP acelerará las conversaciones con Vox para lograr «estabilidad institucional» y presupuestos sólidos, prioriza el acuerdo programático de legislatura sobre la estructura de ministerios y confía en tener Gobierno en enero.",
+      "policyArea": "economia_fiscalidad"
+    },
+    {
+      "speaker": "Dirección de Coalición Canaria",
+      "speakerRole": "Coalición Canaria",
+      "partySlug": "cc",
+      "statementKind": "press_conference",
+      "eventDate": "2026-11-30T13:00:00Z",
+      "title": "Coalición Canaria exige atender la agenda canaria, la crisis migratoria y el REF",
+      "summary": "Según la prensa, CC se declara dispuesta a negociar desde la centralidad y exige atención urgente a la agenda canaria, la crisis migratoria y los asuntos económicos del REF, con independencia del color del Ejecutivo. Fecha por confirmar.",
+      "policyArea": "interior_migracion"
+    }
+  ]
+}
