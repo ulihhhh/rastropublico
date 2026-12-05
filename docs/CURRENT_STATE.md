@@ -1,13 +1,13 @@
 # Estado actual — Rastro Público
 
-**Última actualización:** 2026-12-04  
-**Fase activa:** Fases 1.5, 1.6 y 1.7 operativas (Casos / Radar, Comparecencias con deduplicación por prioridad de fuente, e Indicadores Técnicos del País con **9 series / 294 observaciones reales**, **62 fuentes**, **11 pestañas** y **83/83 tests**; siguiente hito: **Fase 2 Congreso y Senado** tras constitución de Cortes del 23-dic)
+**Última actualización:** 2026-12-05  
+**Fase activa:** Fases 1.5, 1.6 y 1.7 operativas + **escrutinio 29-N consolidado con voto CERA** (PSOE 117, BNG 2; **350/350 escaños**), **9 series / 294 observaciones reales**, **62 fuentes**, **11 pestañas** y **83/83 tests**; siguiente hito: **Fase 2 Congreso y Senado** tras constitución de Cortes del 23-dic)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos**; solo quedan hitos externos futuros: escrutinio definitivo CERA a partir del 4-dic / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
+Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos** y el **reparto de 350 escaños consolidado tras el voto CERA**; solo quedan hitos externos futuros: proclamación oficial de totales de votos en el BOE / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
 
 - `npm test` (**83 tests unitarios**: `57` en `workers` y `26` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
 - **Fase 1.7 operativa (Indicadores Técnicos y Evolución del País — Línea base 29-N):**
@@ -23,7 +23,7 @@ Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **1
   - Workers `intake-news`, `import-case` y `verify-boe-anchors` con verificación en vivo de anuncios **BOE Sección V (`BOE-B-*`)** contra el XML oficial de AEBOE (`SHA-256`), metadatos públicos sin texto de *paywall* y enlace contextual `pgvector` contra compromisos del 29-N.
   - Endpoints `/api/cases`, `/api/cases/:slug`, `/api/organizations`, `/api/admin/cases/verify-boe` y `/api/admin/cases/intake`, soporte completo de `news_linking` en *Curación IA*, y pestaña web **Casos / Radar** con formulario rápido de entrada asistida.
   - Caso piloto real **`palantir-defensa-sifas`** importado y publicado (`docs/casos/palantir-defensa.json`): `5` hitos (`2` registros oficiales `BOE-B-2022-38392` y `BOE-B-2023-33369` verificados contra XML AEBOE con `NIF B87858502`, `2` hitos `press_only`, `1` hito `classified_no_public_record`), `4` organizaciones (`Palantir`, `EMAD/CIFAS`, `Indra IDR`, `Telefónica TEF`), `3` partidos y `5` compromisos 29-N vinculados vía `embeddinggemma`.
-- La línea base del Congreso refleja **los 350 de 350 escaños** provisionales del 29-N (13 partidos/coaliciones; voto CERA pendiente de escrutinio general desde el 4-dic).
+- La línea base del Congreso refleja **los 350 de 350 escaños** del 29-N **consolidados tras el voto CERA** (13 partidos/coaliciones; único cambio de escaño en A Coruña: **PSOE 116 → 117**, **BNG 3 → 2**; cifras exactas de votos totales pendientes solo de proclamación oficial de la JEC en el BOE).
 - Hay **12 de 12 programas electorales archivados y extraídos** (**1.109 páginas** en total) con hash `SHA-256` y conteo exacto (`unpdf`), cubriendo **348 escaños propios + 2 de coalición UPN-PP = 100 % de representación parlamentaria**.
 - **5.758 compromisos electorales atómicos** puntuados con ranking heurístico (**1.000 alta**, **3.702 media**, **1.056 baja**), verificados literalmente contra sus PDFs (**5.714 — 99,24 %**): **5.758 de 5.758 ya `published`** tras completar la curación humana e **indexados al 100 % en `pgvector`** (`ollama:embeddinggemma:768`, últimos 2.986 embebidos el 4-dic en 72,9 s a 41,0 items/s).
 - **483 disposiciones reales del BOE** ingeridas de los últimos 14 días (`2026-11-18` a `2026-12-01`, **174 sustantivas** — todas indexadas con embeddings `pgvector`), **reglas de Gobierno activo y ventanas temporales** activas (`government_terms` + `governance.ts`), y **verificador de citas sobre XML oficial del BOE** (`verify-boe-quotes` + `import-boe-analysis`) con **5/5 cruces aprobados del PSOE verificados literalmente contra el XML oficial** (`SHA-256`).
@@ -38,7 +38,7 @@ Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **1
 
 | Componente | Estado | Qué está hecho | Pendiente |
 | :--- | :--- | :--- | :--- |
-| **`packages/db`** | Operativo (Fase 1.7) | 17 tablas en Drizzle (`schema.ts`, incluidas `indicator_definitions` e `indicator_observations`), `pgvector` (768 dims + HNSW), `relevance.ts`, `governance.ts` y migraciones SQL (`0001`–`0009`). `seed.ts` con **62 fuentes**, 13 partidos (350 escaños), 12 fichas programáticas, 1 mandato y 9 indicadores. | Esquema parlamentario (Fase 2); actualizar CERA e investidura. |
+| **`packages/db`** | Operativo (Fase 1.7) | 17 tablas en Drizzle (`schema.ts`, incluidas `indicator_definitions` e `indicator_observations`), `pgvector` (768 dims + HNSW), `relevance.ts`, `governance.ts` y migraciones SQL (`0001`–`0009`). `seed.ts` con **62 fuentes**, 13 partidos (350 escaños consolidados tras CERA), 12 fichas programáticas, 1 mandato y 9 indicadores. | Esquema parlamentario (Fase 2); actualizar `roleStatus` tras investidura y votos totales BOE. |
 | **`packages/workers`** | Operativo (Fase 1.7) | 21 jobs CLI: Fase 0/1/1.5/1.6 + `dedup-statements`, `ingest-indicators` e `import-indicators`. 57 tests unitarios. | Workers parlamentarios (Congreso y Senado — Fase 2). |
 | **`apps/api`** | Operativo (Fase 1.7) | Hono + adaptador Netlify Functions v2: endpoints de Fase 0–1.6 + `/api/indicators`, `/api/indicators/:slug/series` y `/api/admin/indicators/:slug/observations`. 26 tests unitarios. | Endpoints parlamentarios (Fase 2). |
 | **`apps/web`** | Operativo (Fase 1.7) | React 19 + Vite con 5 KPIs y **11 pestañas** (incluidas las pestañas independientes **Comparecencias** e **Indicadores**). | Vistas parlamentarias (Fase 2). |
@@ -73,7 +73,7 @@ Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **1
 
 - **Fuentes registradas:** **62** (23 oficiales/fiscalizadoras, 13 `party_official`, 3 agencias y 23 medios/radios/TV plurales).
 - **Indicadores del país (`indicator_definitions` / `indicator_observations`):** **9 series** definidas y **294 observaciones reales** cargadas (288 desde APIs INE/Eurostat 2018–2026 + 6 de boletines TGSS/MIVAU/RTVE).
-- **Partidos (escrutinio provisional 29-N):** 13 formaciones = **350 / 350 escaños** (voto CERA pendiente de escrutinio general desde el 4-dic).
+- **Partidos (escrutinio 29-N consolidado con voto CERA):** 13 formaciones = **350 / 350 escaños** (`election_data_status = 'definitivo'`; PP 132, PSOE 117 [+1 A Coruña], Vox 52, ERC 11, Frente Amplio 10, EH Bildu 7, Junts 5, Adelante Andalucía 4, PNV 3, Compromís 3, BNG 2 [−1 A Coruña], CC 2, UPN-PP 2).
 - **Compromisos (`manifesto_commitments`):** **5.758 totales — 5.758 `published` (100 %)**, todos con embedding `pgvector` `ollama:embeddinggemma:768` (**5.714/5.758 verificados en PDF — 99,24 %**).
 - **Normas del BOE (`legal_acts`):** **483** disposiciones (`2026-11-18` a `2026-12-01`, **174 sustantivas** — **174/174 con embedding `pgvector`**).
 - **Mandatos de Gobierno (`government_terms`):** 1 (`xv-legislatura-saliente`, PSOE, vigente hasta la investidura de la XVI Legislatura).

@@ -7,6 +7,9 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 ## [Unreleased]
 
 ### Añadido
+- **Consolidación del recuento del voto CERA 29-N (2026-12-05):**
+  - Actualizado `packages/db/src/seed.ts` y PostgreSQL (`npm run db:seed`) con el reparto de escaños tras el escrutinio del voto CERA: **PSOE pasa de 116 a 117 escaños (+1 en A Coruña)** y **BNG pasa de 3 a 2 escaños (−1)**, manteniendo el resto de formaciones sin cambios (**350/350 escaños**, `election_data_status = 'definitivo'`).
+  - Actualizada la pestaña **Resumen 29-N** y el KPI del Congreso en `apps/web/src/App.tsx` para reflejar dinámicamente el estado `Definitivo (CERA)` con badge verde y notas explicativas al pasar el cursor.
 - **Fase 1.7 — Indicadores Técnicos y Evolución del País (2026-12-04):**
   - Esquema y migración `packages/db/migrations/0009_phase17_indicators.sql` (`indicator_definitions`, `indicator_observations`), ampliación de `seed.ts` a **62 fuentes** y **9 indicadores** (tasa de paro EPA, cotizantes SS, PIB interanual volumen, IPC, déficit público, presión fiscal, prima de riesgo ES–DE, €/m² vivienda libre y audiencia mensual La 1 RTVE).
   - Workers `ingest-indicators` (288 observaciones reales 2018–2026 desde APIs JSON abiertas de INE Tempus3 y Eurostat/BCE sin clave), `import-indicators` (`docs/indicadores/series-boletines-29n.json`, 6 observaciones verificadas TGSS/MIVAU/RTVE) y `indicators-core.ts` (5 tests).
@@ -92,7 +95,7 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ### Planificado (Fase 2 y operación)
 - **Fase 2:** Ingesta de actividad parlamentaria (Congreso y Senado: iniciativas, enmiendas y votaciones nominales tras la constitución de las Cortes del 23-dic).
-- Consolidación del escrutinio definitivo tras el voto CERA (a partir del 4-dic) y pactos de investidura/coalición.
+- Actualización de totales exactos de votos tras la proclamación oficial de la JEC en el BOE, `roleStatus` tras la investidura y archivo de pactos de investidura/coalición.
 - Automatización gratuita en GitHub Actions (CI + cron diario `ingest-boe` + `radar-press` + `ingest-indicators` + `embed-records` + `match-boe` + `verify-boe-quotes` Nivel 1) cuando exista PostgreSQL cloud.
 
 ## [0.1.0] - 2026-11-30

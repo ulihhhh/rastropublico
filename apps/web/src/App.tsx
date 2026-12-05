@@ -1246,6 +1246,9 @@ export function App() {
 
   const totalSeatsShown =
     data?.parties.reduce((acc, party) => acc + party.seatsCongress29n, 0) ?? 0;
+  const isFinalElectionData =
+    Boolean(data?.parties.length) &&
+    data!.parties.every((party) => party.electionDataStatus === 'definitivo');
 
   return (
     <div className="shell">
@@ -1318,7 +1321,9 @@ export function App() {
               <article className="kpi">
                 <span className="kpi-label">Congreso 29-N</span>
                 <strong className="kpi-value">{data.stats.partiesCount} partidos</strong>
-                <span className="kpi-sub">{totalSeatsShown} / 350 escaños (provisional)</span>
+                <span className="kpi-sub">
+                  {totalSeatsShown} / 350 escaños ({isFinalElectionData ? 'con voto CERA' : 'provisional'})
+                </span>
               </article>
               <article className="kpi">
                 <span className="kpi-label">Programas archivados</span>
@@ -1359,14 +1364,33 @@ export function App() {
                   <div>
                     <h2>Línea base electoral — Congreso (29-N 2026)</h2>
                     <p className="muted">
-                      Datos provisionales pendientes de escrutinio general y voto CERA. Mayoría
-                      absoluta: <strong>176 escaños</strong> (total mostrado: {totalSeatsShown} de
-                      350).
+                      {isFinalElectionData ? (
+                        <>
+                          Escaños consolidados tras el recuento del voto CERA (PSOE +1 en A Coruña,
+                          BNG −1; votos totales pendientes solo de proclamación oficial en el BOE).
+                          Mayoría absoluta: <strong>176 escaños</strong> (total mostrado:{' '}
+                          {totalSeatsShown} de 350).
+                        </>
+                      ) : (
+                        <>
+                          Datos provisionales pendientes de escrutinio general y voto CERA. Mayoría
+                          absoluta: <strong>176 escaños</strong> (total mostrado: {totalSeatsShown}{' '}
+                          de 350).
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
 
-                <div className="seat-bar" role="img" aria-label="Reparto provisional de escaños">
+                <div
+                  className="seat-bar"
+                  role="img"
+                  aria-label={
+                    isFinalElectionData
+                      ? 'Reparto definitivo de escaños tras voto CERA'
+                      : 'Reparto provisional de escaños'
+                  }
+                >
                   {data.parties.map((party) => (
                     <div
                       key={party.slug}
@@ -1414,7 +1438,18 @@ export function App() {
                             {party.voteSharePct29n ? `${party.voteSharePct29n} %` : '—'}
                           </td>
                           <td>
-                            <span className="badge muted">{party.electionDataStatus}</span>
+                            <span
+                              className={
+                                party.electionDataStatus === 'definitivo'
+                                  ? 'badge ok'
+                                  : 'badge muted'
+                              }
+                              title={party.electionDataNotes ?? undefined}
+                            >
+                              {party.electionDataStatus === 'definitivo'
+                                ? 'Definitivo (CERA)'
+                                : party.electionDataStatus}
+                            </span>
                           </td>
                         </tr>
                       ))}

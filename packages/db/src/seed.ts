@@ -459,8 +459,10 @@ const OFFICIAL_SOURCES = [
   },
 ] as const;
 
-// Escrutinio provisional del 29-N de 2026 (pendiente de escrutinio general y voto CERA).
-// Fuente de referencia: recuento provisional 29-N (elDiario.es / EpData / Ministerio del Interior).
+// Escrutinio del 29-N de 2026 consolidado tras el recuento del voto CERA (4–5 dic 2026).
+// Cambio confirmado por CERA: A Coruña pasa de BNG a PSOE (PSOE 116 → 117, BNG 3 → 2).
+// Nota: las cifras exactas de votos/porcentaje corresponden al escrutinio provisional del 29-N
+// hasta la publicación de los totales consolidados por la JEC en el BOE.
 const PARTIES_29N = [
   {
     slug: 'pp',
@@ -473,7 +475,9 @@ const PARTIES_29N = [
     votes29n: 9203551,
     voteSharePct29n: '32.53',
     websiteUrl: 'https://www.pp.es',
-    electionDataNotes: 'Escrutinio provisional 29-N (más 2 escaños de la alianza UPN-PP en Navarra). Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (132 propios + 2 de la coalición UPN-PP en Navarra = 134). Votos provisionales 29-N pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'psoe',
@@ -482,11 +486,13 @@ const PARTIES_29N = [
     colorHex: '#EF1C27',
     scope: 'statewide',
     territory: 'España',
-    seatsCongress29n: 116,
+    seatsCongress29n: 117,
     votes29n: 8168941,
     voteSharePct29n: '28.87',
     websiteUrl: 'https://www.psoe.es',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA y escrutinio general.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA: +1 escaño respecto al 29-N (116 → 117) al arrebatar al BNG el último diputado por A Coruña (4.635 votos CERA frente a 1.580). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'vox',
@@ -499,7 +505,9 @@ const PARTIES_29N = [
     votes29n: 4555225,
     voteSharePct29n: '16.10',
     websiteUrl: 'https://www.voxespana.es',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA y escrutinio general.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'erc',
@@ -512,7 +520,9 @@ const PARTIES_29N = [
     votes29n: 849520,
     voteSharePct29n: '3.00',
     websiteUrl: 'https://www.esquerra.cat',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'frente-amplio',
@@ -525,7 +535,9 @@ const PARTIES_29N = [
     votes29n: 1434767,
     voteSharePct29n: '5.07',
     websiteUrl: 'https://frenteamplio.info',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'eh-bildu',
@@ -538,7 +550,9 @@ const PARTIES_29N = [
     votes29n: 514281,
     voteSharePct29n: '1.81',
     websiteUrl: 'https://ehbildu.eus',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'junts',
@@ -551,7 +565,9 @@ const PARTIES_29N = [
     votes29n: 428895,
     voteSharePct29n: '1.51',
     websiteUrl: 'https://junts.cat',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'adelante-andalucia',
@@ -564,7 +580,9 @@ const PARTIES_29N = [
     votes29n: 541427,
     voteSharePct29n: '1.91',
     websiteUrl: 'https://adelanteandalucia.org',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'pnv',
@@ -577,7 +595,9 @@ const PARTIES_29N = [
     votes29n: 257067,
     voteSharePct29n: '0.90',
     websiteUrl: 'https://www.eaj-pnv.eus',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'compromis',
@@ -590,7 +610,9 @@ const PARTIES_29N = [
     votes29n: 395727,
     voteSharePct29n: '1.39',
     websiteUrl: 'https://compromis.net',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'bng',
@@ -599,11 +621,13 @@ const PARTIES_29N = [
     colorHex: '#76B3DD',
     scope: 'regional',
     territory: 'Galicia',
-    seatsCongress29n: 3,
+    seatsCongress29n: 2,
     votes29n: 287072,
     voteSharePct29n: '1.01',
     websiteUrl: 'https://bng.gal',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA: −1 escaño respecto al 29-N (3 → 2) al ceder al PSOE el último diputado por A Coruña. Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'cc',
@@ -616,7 +640,9 @@ const PARTIES_29N = [
     votes29n: 129066,
     voteSharePct29n: '0.45',
     websiteUrl: 'https://coalicioncanaria.org',
-    electionDataNotes: 'Escrutinio provisional 29-N. Pendiente voto CERA.',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
   {
     slug: 'upn',
@@ -629,7 +655,9 @@ const PARTIES_29N = [
     votes29n: 118540,
     voteSharePct29n: '0.41',
     websiteUrl: 'https://upn.org',
-    electionDataNotes: 'Escaños obtenidos en coalición UPN-PP en Navarra (escrutinio provisional 29-N).',
+    electionDataStatus: 'definitivo',
+    electionDataNotes:
+      'Escaños obtenidos en coalición UPN-PP en Navarra consolidados tras voto CERA (sin cambios respecto al 29-N). Votos totales pendientes de proclamación oficial en el BOE.',
   },
 ] as const;
 
@@ -892,7 +920,7 @@ async function main() {
     sourceIdBySlug.set(row.slug, row.id);
   }
 
-  console.log('Sembrando partidos (escrutinio provisional 29-N 2026)...');
+  console.log('Sembrando partidos (escrutinio 29-N 2026 con voto CERA)...');
   const partyIdBySlug = new Map<string, number>();
   for (const party of PARTIES_29N) {
     const [row] = await db
@@ -910,6 +938,7 @@ async function main() {
           votes29n: party.votes29n,
           voteSharePct29n: party.voteSharePct29n,
           websiteUrl: party.websiteUrl,
+          electionDataStatus: party.electionDataStatus,
           electionDataNotes: party.electionDataNotes,
           updatedAt: new Date(),
         },

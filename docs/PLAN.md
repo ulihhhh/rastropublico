@@ -26,7 +26,7 @@ Monorepo TypeScript con npm workspaces:
 
 ## 3. Hoja de ruta por fases
 
-### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(cierre técnico completado — 12/12 programas; pendiente solo CERA/investidura)*
+### Fase 0 — Cimientos y línea base electoral (29-N 2026) *(cierre técnico y voto CERA completados — 12/12 programas; pendiente solo investidura/pactos)*
 
 Objetivo: disponer de la infraestructura base, el archivo verificado de programas electorales y el primer flujo completo de extracción y curación humana.
 
@@ -40,7 +40,8 @@ Objetivo: disponer de la infraestructura base, el archivo verificado de programa
 - [x] Frontend React con 5 pestañas (*Resumen 29-N*, *Programas*, *Compromisos*, *Fuentes oficiales*, *Curación IA* interactiva con edición en línea, aprobación y rechazo).
 - [x] Suite inicial de tests unitarios (`npm test` con `node:test` en `api` y `workers`).
 - [x] Completar los 6 PDFs restantes (`erc`, `eh-bildu`, `adelante-andalucia`, `pnv`, `compromis`, `bng`): **12/12 programas archivados con `SHA-256` (1.109 págs.) y extraídos (5.758 compromisos totales, 99,24 % verificados literalmente en PDF; 100 % aprobados/publicados e indexados en `pgvector`)**.
-- [ ] Consolidar el escrutinio definitivo tras el voto CERA (escrutinio general LOREG desde el 4-dic), actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
+- [x] Consolidar el reparto de escaños tras el recuento del voto CERA (4–5 dic 2026: PSOE `116 → 117`, BNG `3 → 2` por A Coruña; `election_data_status = 'definitivo'` en `seed.ts` y UI).
+- [ ] Actualizar totales exactos de votos tras la proclamación oficial de la JEC en el BOE, actualizar `roleStatus` tras la investidura y archivar pactos de investidura/coalición.
 
 ### Fase 1 — Legislación (BOE) y seguimiento de promesas *(cierre técnico completado; pendiente solo cron en GitHub Actions cuando exista BD cloud)*
 
