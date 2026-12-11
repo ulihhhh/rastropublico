@@ -122,7 +122,8 @@ export function decodeXmlEntities(raw: string): string {
 }
 
 export function stripTags(raw: string): string {
-  return decodeXmlEntities(raw.replace(/<[^>]+>/g, ' '))
+  const unwrapped = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  return decodeXmlEntities(unwrapped.replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -170,6 +171,32 @@ export function parseSpanishDate(raw: unknown): Date | null {
     const day = Number(ymd[3]);
     if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+    }
+  }
+
+  // dd-MMM-yyyy en español (p. ej. Senado: 18-ENE-2024)
+  const esMonths: Record<string, number> = {
+    ENE: 0,
+    FEB: 1,
+    MAR: 2,
+    ABR: 3,
+    MAY: 4,
+    JUN: 5,
+    JUL: 6,
+    AGO: 7,
+    SEP: 8,
+    SET: 8,
+    OCT: 9,
+    NOV: 10,
+    DIC: 11,
+  };
+  const dEsMy = /^(\d{1,2})[-/\s]([A-ZÁÉÍÓÚ]{3})[-/\s](\d{4})/i.exec(clean);
+  if (dEsMy) {
+    const day = Number(dEsMy[1]);
+    const mon = esMonths[dEsMy[2].toUpperCase()];
+    const year = Number(dEsMy[3]);
+    if (mon !== undefined && day >= 1 && day <= 31) {
+      return new Date(Date.UTC(year, mon, day, 12, 0, 0));
     }
   }
 
@@ -796,7 +823,11 @@ export function parseSenateInitiativesListXml(
 
   for (const block of blocks) {
     const tipoEx = getXmlTagText(block, 'tipoExpediente') ?? getXmlTagText(block, 'tipoEx') ?? '';
-    const numEx = getXmlTagText(block, 'numExpediente') ?? getXmlTagText(block, 'numEx') ?? '';
+    const numEx =
+      getXmlTagText(block, 'numeroExpediente') ??
+      getXmlTagText(block, 'numExpediente') ??
+      getXmlTagText(block, 'numEx') ??
+      '';
     const directExp = getXmlTagText(block, 'expediente');
     const expediente =
       directExp ?? (tipoEx && numEx ? `${tipoEx}/${numEx.padStart(6, '0')}` : '');
@@ -812,12 +843,18 @@ export function parseSenateInitiativesListXml(
       ? expediente.split('/')
       : [tipoEx || '621', numEx || '000001'];
 
-    const xmlRel = getXmlTagText(block, 'urlXml') ?? getXmlTagText(block, 'ficheroXml');
+    const xmlRel =
+      getXmlTagText(block, 'fichUrl') ??
+      getXmlTagText(block, 'urlXml') ??
+      getXmlTagText(block, 'ficheroXml');
     const detailXmlUrl = xmlRel
       ? new URL(xmlRel, 'https://www.senado.es').toString()
       : `https://www.senado.es/web/ficopendataservlet?legis=${legNum}&tipoFich=3&tipoEx=${encodeURIComponent(effTipo)}&numEx=${encodeURIComponent(effNum)}`;
 
-    const sourceUrl = `https://www.senado.es/web/actividadparlamentaria/iniciativas/detalleiniciativa/index.html?legis=${legNum}&id1=${encodeURIComponent(effTipo)}&id2=${encodeURIComponent(effNum)}`;
+    const pageRel = getXmlTagText(block, 'urlPagina');
+    const sourceUrl = pageRel
+      ? new URL(pageRel, 'https://www.senado.es').toString()
+      : `https://www.senado.es/web/actividadparlamentaria/iniciativas/detalleiniciativa/index.html?legis=${legNum}&id1=${encodeURIComponent(effTipo)}&id2=${encodeURIComponent(effNum)}`;
 
     items.push({
       expediente,
@@ -846,9 +883,14 @@ export function parseSenateInitiativeDetailXml(
 ): { initiative: ParsedInitiative; voteUrls: string[] } | null {
   const header = getAllXmlBlocks(xml, 'datosCabecera')[0] ?? xml;
   const tipoEx = getXmlTagText(header, 'tipoExpediente') ?? getXmlTagText(header, 'tipoEx') ?? '';
-  const numEx = getXmlTagText(header, 'numExpediente') ?? getXmlTagText(header, 'numEx') ?? '';
+  const numEx =
+    getXmlTagText(header, 'numeroExpediente') ??
+    getXmlTagText(header, 'numExpediente') ??
+    getXmlTagText(header, 'numEx') ??
+    '';
   const expediente =
     getXmlTagText(header, 'expediente') ??
+    getXmlTagText(header, 'numero') ??
     (tipoEx && numEx ? `${tipoEx}/${numEx.padStart(6, '0')}` : null);
   const title =
     getXmlTagText(header, 'titulo') ??
@@ -858,7 +900,10 @@ export function parseSenateInitiativeDetailXml(
   if (!expediente || !title) return null;
 
   const rawType = getXmlTagText(header, 'descTipoExpediente') ?? getXmlTagText(header, 'tipo');
-  const authorRaw = getXmlTagText(header, 'autor') ?? getXmlTagText(header, 'autores');
+  const authorRaw =
+    getXmlTagText(header, 'autorTratam') ??
+    getXmlTagText(header, 'autor') ??
+    getXmlTagText(header, 'autores');
   const rawStatus =
     getXmlTagText(header, 'situacion') ??
     getXmlTagText(header, 'estado') ??

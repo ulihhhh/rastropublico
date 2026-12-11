@@ -32,14 +32,18 @@ import {
 const USER_AGENT =
   'RastroPublico/0.3 (+https://github.com/ulihhhh/rastropublico; civic procurement & subsidies observatory)';
 
-async function fetchTextWithTimeout(url: string, timeoutMs = 25_000): Promise<string> {
+async function fetchTextWithTimeout(
+  url: string,
+  timeoutMs = 25_000,
+  accept = 'application/atom+xml, application/xml, text/xml;q=0.9, application/json;q=0.8, */*;q=0.5',
+): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       headers: {
         'User-Agent': USER_AGENT,
-        Accept: 'application/atom+xml, application/xml, application/json, text/xml;q=0.9, */*;q=0.5',
+        Accept: accept,
       },
       signal: controller.signal,
     });
@@ -204,7 +208,7 @@ export async function runIngestPlacsp(options: IngestPlacspOptions = {}) {
           page += 1;
           console.log(`[ingest-placsp] Descargando ${target.kind} pág. ${page}: ${nextUrl}`);
           try {
-            const xml = await fetchTextWithTimeout(nextUrl);
+            const xml = await fetchTextWithTimeout(nextUrl, 90_000);
             const parsed = parsePlacspAtomFeed(xml, target.kind);
             collected.push(...parsed.entries.slice(0, limit - collected.length));
             nextUrl = parsed.nextFeedUrl;
@@ -380,7 +384,7 @@ export async function runIngestBdns(options: IngestBdnsOptions = {}) {
           const url = `${BDNS_API_BASE_URL}/convocatorias/busqueda?page=${p}&pageSize=${pageSize}`;
           console.log(`[ingest-bdns] Convocatorias pág. ${p}: ${url}`);
           try {
-            const text = await fetchTextWithTimeout(url);
+            const text = await fetchTextWithTimeout(url, 25_000, 'application/json');
             const batch = parseBdnsCallsJson(JSON.parse(text));
             calls.push(...batch);
             if (batch.length < pageSize) break;
@@ -396,7 +400,7 @@ export async function runIngestBdns(options: IngestBdnsOptions = {}) {
           const url = `${BDNS_API_BASE_URL}/concesiones/busqueda?page=${p}&pageSize=${pageSize}`;
           console.log(`[ingest-bdns] Concesiones pág. ${p}: ${url}`);
           try {
-            const text = await fetchTextWithTimeout(url);
+            const text = await fetchTextWithTimeout(url, 25_000, 'application/json');
             const batch = parseBdnsGrantsJson(JSON.parse(text));
             grants.push(...batch);
             if (batch.length < pageSize) break;
