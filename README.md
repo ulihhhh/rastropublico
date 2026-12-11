@@ -68,6 +68,9 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- ingest-senate [--legislature=XV] [--limit=30] [--include-votes] [--file=...] [--dry-run]` — ingiere iniciativas, tramitación, enmiendas, vetos y votaciones desde Datos Abiertos del Senado
 - `npm run worker -- import-parliament --file=<dossier.json> [--dry-run]` — importa un dossier JSON verificado de iniciativas y votaciones nominales
 - `npm run worker -- match-parliament [--legislature=XV] [--chamber=congreso|senado] [--min-score=0.32] [--dry-run]` — cruza iniciativas y votaciones parlamentarias con compromisos 29-N y propone candidatos en `ai_review_queue`
+- `npm run worker -- ingest-placsp [--feed=all|licitaciones|menores] [--max-pages=2] [--limit=200] [--file=...] [--dry-run]` — ingiere feeds ATOM/CODICE de PLACSP (licitaciones, modificados y contratos menores) normalizando entidades
+- `npm run worker -- ingest-bdns [--target=all|calls|grants] [--pages=2] [--page-size=50] [--file=...] [--dry-run]` — ingiere convocatorias y concesiones desde la API REST pública de la BDNS / SNPSAP
+- `npm run worker -- resolve-entities [--min-similarity=0.82] [--dry-run]` — detecta duplicados/variantes en `organizations` (NIF/CIF, DIR3, UTEs) y propone alias en `ai_review_queue`
 
 ## Documentación
 

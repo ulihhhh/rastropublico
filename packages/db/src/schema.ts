@@ -853,3 +853,182 @@ export const commitmentParliamentLinks = pgTable(
     index('commitment_parliament_status_idx').on(t.reviewStatus),
   ],
 );
+
+// --- Fase 3: Contratación pública (PLACSP) y Subvenciones (BDNS / SNPSAP) ---
+
+export type ContractFeedKind = 'licitacion' | 'contrato_menor';
+export type ContractStatusCode = 'PRE' | 'PUB' | 'EV' | 'ADJ' | 'RES' | 'ANUL' | 'OTHER';
+export type ContractType = 'obras' | 'servicios' | 'suministros' | 'concesion' | 'privado' | 'other';
+export type ContractProcedureType =
+  | 'abierto'
+  | 'restringido'
+  | 'negociado_con_publicidad'
+  | 'negociado_sin_publicidad'
+  | 'contrato_menor'
+  | 'acuerdo_marco'
+  | 'emergencia'
+  | 'other';
+
+export interface ContractModificationMeta {
+  date?: string;
+  amountDeltaEur?: number | null;
+  reason?: string;
+}
+
+// 21. Contratos públicos (PLACSP — feeds ATOM/CODICE: licitaciones, adjudicaciones, modificados y menores)
+export const publicContracts = pgTable(
+  'public_contracts',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    expediente: text('expediente').notNull(),
+    feedKind: text('feed_kind').notNull().default('licitacion'), // licitacion | contrato_menor
+    statusCode: text('status_code').notNull().default('PUB'), // PRE | PUB | EV | ADJ | RES | ANUL | OTHER
+    title: text('title').notNull(),
+    contractType: text('contract_type').notNull().default('other'),
+    procedureType: text('procedure_type').notNull().default('other'),
+    cpvCode: text('cpv_code'),
+    policyArea: text('policy_area').notNull().default('otros'),
+    contractingBodyName: text('contracting_body_name').notNull(),
+    contractingBodyTaxId: text('contracting_body_tax_id'),
+    contractingBodyDir3: text('contracting_body_dir3'),
+    contractingOrgId: integer('contracting_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    awardeeName: text('awardee_name'),
+    awardeeTaxId: text('awardee_tax_id'),
+    awardeeOrgId: integer('awardee_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    isUte: boolean('is_ute').notNull().default(false),
+    budgetAmountEur: numeric('budget_amount_eur', { precision: 16, scale: 2 }),
+    awardAmountEur: numeric('award_amount_eur', { precision: 16, scale: 2 }),
+    finalAmountEur: numeric('final_amount_eur', { precision: 16, scale: 2 }),
+    overrunPct: numeric('overrun_pct', { precision: 7, scale: 2 }),
+    offersReceived: integer('offers_received'),
+    modificationsCount: integer('modifications_count').notNull().default(0),
+    extensionsCount: integer('extensions_count').notNull().default(0),
+    modificationsMeta: jsonb('modifications_meta')
+      .$type<ContractModificationMeta[]>()
+      .default([])
+      .notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    awardedAt: timestamp('awarded_at', { withTimezone: true }),
+    updatedAtSource: timestamp('updated_at_source', { withTimezone: true }),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('public_contracts_external_id_idx').on(t.externalId),
+    index('public_contracts_expediente_idx').on(t.expediente),
+    index('public_contracts_kind_status_idx').on(t.feedKind, t.statusCode),
+    index('public_contracts_awardee_org_idx').on(t.awardeeOrgId),
+    index('public_contracts_contracting_org_idx').on(t.contractingOrgId),
+    index('public_contracts_awardee_tax_idx').on(t.awardeeTaxId),
+    index('public_contracts_awarded_at_idx').on(t.awardedAt),
+    index('public_contracts_area_idx').on(t.policyArea),
+  ],
+);
+
+// 22. Convocatorias de subvenciones (BDNS / SNPSAP)
+export const subsidyCalls = pgTable(
+  'subsidy_calls',
+  {
+    id: serial('id').primaryKey(),
+    bdnsCode: text('bdns_code').notNull(),
+    title: text('title').notNull(),
+    grantingBodyName: text('granting_body_name').notNull(),
+    grantingLevel: text('granting_level').default('otra'), // estatal | autonomica | local | otra
+    grantingOrgId: integer('granting_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    policyArea: text('policy_area').notNull().default('otros'),
+    purpose: text('purpose'),
+    beneficiaryType: text('beneficiary_type'),
+    region: text('region'),
+    isMrr: boolean('is_mrr').notNull().default(false),
+    budgetAmountEur: numeric('budget_amount_eur', { precision: 16, scale: 2 }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('subsidy_calls_bdns_code_idx').on(t.bdnsCode),
+    index('subsidy_calls_published_idx').on(t.publishedAt),
+    index('subsidy_calls_granting_org_idx').on(t.grantingOrgId),
+    index('subsidy_calls_area_idx').on(t.policyArea),
+  ],
+);
+
+// 23. Concesiones de subvenciones a beneficiarios (BDNS / SNPSAP)
+export const subsidyGrants = pgTable(
+  'subsidy_grants',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    bdnsCode: text('bdns_code').notNull(),
+    callId: integer('call_id').references(() => subsidyCalls.id, { onDelete: 'set null' }),
+    callTitle: text('call_title'),
+    grantingBodyName: text('granting_body_name'),
+    grantingOrgId: integer('granting_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    beneficiaryName: text('beneficiary_name').notNull(),
+    beneficiaryTaxId: text('beneficiary_tax_id'),
+    beneficiaryOrgId: integer('beneficiary_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    instrument: text('instrument'),
+    amountEur: numeric('amount_eur', { precision: 16, scale: 2 }).notNull(),
+    equivalentAidEur: numeric('equivalent_aid_eur', { precision: 16, scale: 2 }),
+    grantedAt: timestamp('granted_at', { withTimezone: true }),
+    policyArea: text('policy_area').notNull().default('otros'),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('subsidy_grants_external_id_idx').on(t.externalId),
+    index('subsidy_grants_bdns_code_idx').on(t.bdnsCode),
+    index('subsidy_grants_call_idx').on(t.callId),
+    index('subsidy_grants_beneficiary_org_idx').on(t.beneficiaryOrgId),
+    index('subsidy_grants_beneficiary_tax_idx').on(t.beneficiaryTaxId),
+    index('subsidy_grants_granted_at_idx').on(t.grantedAt),
+  ],
+);
+
+// 24. Alias y resolución de entidades sobre organizations (NIF/CIF, DIR3, LEI, UTEs — human-in-the-loop)
+export const organizationAliases = pgTable(
+  'organization_aliases',
+  {
+    id: serial('id').primaryKey(),
+    organizationId: integer('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    aliasName: text('alias_name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+    taxId: text('tax_id'),
+    dir3Code: text('dir3_code'),
+    sourceSystem: text('source_system').notNull().default('placsp'), // placsp | bdns | boe | manual
+    confidence: numeric('confidence', { precision: 4, scale: 3 }).notNull().default('1.000'),
+    reviewStatus: text('review_status').notNull().default('approved'), // pending | approved | rejected
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('organization_aliases_norm_source_idx').on(t.normalizedName, t.sourceSystem),
+    index('organization_aliases_org_idx').on(t.organizationId),
+    index('organization_aliases_tax_idx').on(t.taxId),
+    index('organization_aliases_review_idx').on(t.reviewStatus),
+  ],
+);

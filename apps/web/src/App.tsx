@@ -27,6 +27,7 @@ import { CompareTab } from './CompareTab';
 import { FulfillmentTab } from './FulfillmentTab';
 import { IndicatorsTab } from './IndicatorsTab';
 import { ParliamentTab } from './ParliamentTab';
+import { ProcurementTab } from './ProcurementTab';
 import {
   STATEMENT_QUOTE_META,
   STATEMENT_RELATION_META,
@@ -42,6 +43,7 @@ type Tab =
   | 'cumplimiento'
   | 'boe'
   | 'parlamento'
+  | 'contratacion'
   | 'casos'
   | 'comparecencias'
   | 'indicadores'
@@ -1269,6 +1271,7 @@ export function App() {
               ['cumplimiento', 'Cumplimiento'],
               ['boe', 'BOE'],
               ['parlamento', 'Parlamento'],
+              ['contratacion', 'Contratos y BDNS'],
               [
                 'casos',
                 data && data.stats.casesCount > 0
@@ -2073,6 +2076,10 @@ export function App() {
               />
             )}
 
+            {tab === 'contratacion' && (
+              <ProcurementTab policyAreaLabels={POLICY_AREA_LABELS} />
+            )}
+
             {tab === 'fuentes' && (
               <section className="card">
                 <div className="card-head">
@@ -2185,6 +2192,7 @@ export function App() {
                     <option value="news_linking">Casos / Noticias (Fase 1.5)</option>
                     <option value="statement_contrast">Comparecencias ↔ Programas (Fase 1.6)</option>
                     <option value="parliament_match">Parlamento ↔ Programas (Fase 2)</option>
+                    <option value="entity_resolution">Resolución de entidades (Fase 3)</option>
                   </select>
 
                   <select

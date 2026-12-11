@@ -97,14 +97,14 @@ Objetivo: contrastar lo prometido con lo impulsado y votado en las Cortes Genera
 - [x] Modelo de datos para grupos parlamentarios, iniciativas, votaciones nominales individuales y vínculo con `manifesto_commitments` y `legal_acts` (`0010_phase2_parliament.sql`: `parliamentary_groups`, `parliamentary_initiatives`, `parliamentary_votes`, `parliamentary_vote_records`, `commitment_parliament_links` con HNSW `pgvector` y `match-parliament` en `ai_review_queue`).
 - [x] Vistas de trazabilidad del voto por partido y por compromiso (endpoints `/api/parliament/*` y pestaña **Parlamento** con subvistas *Iniciativas*, *Votaciones*, *Trazabilidad voto ↔ programa* y *Grupos y cohesión*).
 
-### Fase 3 — Contratación pública y subvenciones (PLACSP y BDNS)
+### Fase 3 — Contratación pública y subvenciones (PLACSP y BDNS) *(implementada)*
 
 Objetivo: seguir el destino del dinero público y vincular adjudicatarios y beneficiarios con entidades reales.
 
-- [ ] Ingesta de feeds ATOM/CODICE de PLACSP (licitaciones, adjudicaciones, modificados, prórrogas y contratos menores).
-- [ ] Ingesta de convocatorias y concesiones desde la API REST de la BDNS (SNPSAP / IGAE).
-- [ ] Resolución y normalización de entidades sobre `organizations` (NIF/CIF, LEI, DIR3, UTEs) con apoyo de IA (`entity_resolution`) y revisión humana.
-- [ ] Indicadores objetivos de contratación (concentración de adjudicatarios, sobrecostes/modificados, recurrencia de contratos menores).
+- [x] Ingesta de feeds ATOM/CODICE de PLACSP (licitaciones, adjudicaciones, modificados, prórrogas y contratos menores: `ingest-placsp` + parser determinista `parsePlacspAtomFeed` en `procurement-core.ts`).
+- [x] Ingesta de convocatorias y concesiones desde la API REST de la BDNS (SNPSAP / IGAE: `ingest-bdns` + parsers `parseBdnsCallsJson` / `parseBdnsGrantsJson`).
+- [x] Resolución y normalización de entidades sobre `organizations` (NIF/CIF, DIR3, UTEs y variantes de razón social) con tabla `organization_aliases`, worker `resolve-entities` y revisión humana (`entity_resolution`) en `ai_review_queue`.
+- [x] Indicadores objetivos de contratación (índice HHI de concentración de adjudicatarios, sobrecostes/modificados, licitador único y recurrencia ≥ 3 de contratos menores por órgano/adjudicatario) expuestos en `/api/procurement/*` y la pestaña web **Contratos y BDNS**.
 
 ### Fase 4 — Cuentas públicas, empresas estratégicas y conflictos de interés
 

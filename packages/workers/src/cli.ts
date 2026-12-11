@@ -15,6 +15,11 @@ import {
   runIngestSenate,
   runMatchParliament,
 } from './jobs/ingest-parliament.js';
+import {
+  runIngestBdns,
+  runIngestPlacsp,
+  runResolveEntities,
+} from './jobs/ingest-procurement.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
 import { runImportCase, runIntakeNews, runVerifyBoeAnchors } from './jobs/intake-news.js';
 import { runAnalyzeStatement } from './jobs/analyze-statement.js';
@@ -570,6 +575,49 @@ async function main() {
       });
       break;
     }
+    case 'ingest-placsp': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const feedRaw = getArg('--feed=');
+      const maxPagesRaw = getArg('--max-pages=');
+      const limitRaw = getArg('--limit=');
+      await runIngestPlacsp({
+        feed:
+          feedRaw === 'licitaciones' || feedRaw === 'menores' || feedRaw === 'all'
+            ? feedRaw
+            : undefined,
+        maxPages: maxPagesRaw ? Number(maxPagesRaw) : undefined,
+        limit: limitRaw ? Number(limitRaw) : undefined,
+        filePath: getArg('--file='),
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'ingest-bdns': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const targetRaw = getArg('--target=');
+      const pagesRaw = getArg('--pages=');
+      const pageSizeRaw = getArg('--page-size=');
+      await runIngestBdns({
+        target:
+          targetRaw === 'calls' || targetRaw === 'grants' || targetRaw === 'all'
+            ? targetRaw
+            : undefined,
+        pages: pagesRaw ? Number(pagesRaw) : undefined,
+        pageSize: pageSizeRaw ? Number(pageSizeRaw) : undefined,
+        filePath: getArg('--file='),
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'resolve-entities': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const minSimRaw = getArg('--min-similarity=');
+      await runResolveEntities({
+        minSimilarity: minSimRaw ? Number(minSimRaw) : undefined,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0, Fase 1, Fase 1.5 y Fase 1.6):');
@@ -647,6 +695,15 @@ async function main() {
       );
       console.log(
         '  match-parliament     Cruza iniciativas y votaciones parlamentarias con compromisos 29-N y envía candidatos a ai_review_queue ([--legislature=XV] [--chamber=congreso|senado] [--min-score=0.32] [--dry-run])',
+      );
+      console.log(
+        '  ingest-placsp        Ingiere feeds ATOM/CODICE de PLACSP (licitaciones y contratos menores) normalizando entidades ([--feed=all|licitaciones|menores] [--max-pages=2] [--limit=200] [--file=...] [--dry-run])',
+      );
+      console.log(
+        '  ingest-bdns          Ingiere convocatorias y concesiones desde la API REST de la BDNS / SNPSAP ([--target=all|calls|grants] [--pages=2] [--page-size=50] [--file=...] [--dry-run])',
+      );
+      console.log(
+        '  resolve-entities     Detecta duplicados/variantes en organizations (NIF/CIF, DIR3, UTEs) y envía alias a ai_review_queue ([--min-similarity=0.82] [--dry-run])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',

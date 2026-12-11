@@ -1584,3 +1584,184 @@ export async function fetchParliamentTraceability(params?: {
   if (!res.ok) throw new Error(`Error al cargar trazabilidad parlamentaria (${res.status})`);
   return (await res.json()) as { data: ParliamentTraceabilityRow[] };
 }
+
+// --- Fase 3: Contratación pública (PLACSP) y Subvenciones (BDNS) ---
+
+export interface ProcurementOverviewResponse {
+  totals: {
+    contracts: number;
+    minorContracts: number;
+    totalAwardedEur: number;
+    subsidyCalls: number;
+    mrrCalls: number;
+    totalCallsBudgetEur: number;
+    subsidyGrants: number;
+    totalGrantedEur: number;
+    organizations: number;
+    approvedAliases: number;
+    pendingAliases: number;
+  };
+  indicators: {
+    totalContracts: number;
+    totalAwardedEur: number;
+    hhiConcentration: number;
+    topAwardees: Array<{
+      key: string;
+      awardeeName: string;
+      awardeeTaxId: string | null;
+      contractsCount: number;
+      totalAmountEur: number;
+      sharePct: number;
+    }>;
+    modifiedContractsCount: number;
+    modifiedContractsPct: number;
+    avgOverrunPct: number | null;
+    singleBidderCount: number;
+    singleBidderPct: number | null;
+    minorRecurrenceFlags: Array<{
+      contractingBodyName: string;
+      awardeeName: string;
+      awardeeTaxId: string | null;
+      minorContractsCount: number;
+      totalMinorAmountEur: number;
+    }>;
+  };
+}
+
+export interface PublicContractRow {
+  id: number;
+  expediente: string;
+  feedKind: 'licitacion' | 'contrato_menor';
+  statusCode: string;
+  title: string;
+  contractType: string;
+  procedureType: string;
+  cpvCode: string | null;
+  policyArea: string;
+  contractingBodyName: string;
+  contractingBodyDir3: string | null;
+  awardeeName: string | null;
+  awardeeTaxId: string | null;
+  isUte: boolean;
+  budgetAmountEur: number | null;
+  awardAmountEur: number | null;
+  finalAmountEur: number | null;
+  overrunPct: number | null;
+  offersReceived: number | null;
+  modificationsCount: number;
+  extensionsCount: number;
+  publishedAt: string | null;
+  awardedAt: string | null;
+  sourceUrl: string;
+}
+
+export interface SubsidyCallRow {
+  id: number;
+  bdnsCode: string;
+  title: string;
+  grantingBodyName: string;
+  grantingLevel: string | null;
+  policyArea: string;
+  purpose: string | null;
+  region: string | null;
+  isMrr: boolean;
+  budgetAmountEur: number | null;
+  publishedAt: string | null;
+  sourceUrl: string;
+}
+
+export interface SubsidyGrantRow {
+  id: number;
+  bdnsCode: string;
+  callTitle: string | null;
+  grantingBodyName: string | null;
+  beneficiaryName: string;
+  beneficiaryTaxId: string | null;
+  instrument: string | null;
+  amountEur: number;
+  equivalentAidEur: number | null;
+  grantedAt: string | null;
+  policyArea: string;
+  sourceUrl: string;
+}
+
+export interface ProcurementEntityRow {
+  id: number;
+  slug: string;
+  name: string;
+  taxId: string | null;
+  dir3Code: string | null;
+  bmeTicker: string | null;
+  orgType: string;
+  isIbex35: boolean;
+  isStateOwned: boolean;
+  contractsWonCount: number;
+  contractsWonEur: number;
+  grantsCount: number;
+  grantsEur: number;
+}
+
+export async function fetchProcurementOverview(): Promise<ProcurementOverviewResponse> {
+  const res = await fetch('/api/procurement/overview');
+  if (!res.ok) throw new Error(`Error al cargar resumen de contratación (${res.status})`);
+  return (await res.json()) as ProcurementOverviewResponse;
+}
+
+export async function fetchProcurementContracts(filters: {
+  feedKind?: string;
+  contractType?: string;
+  onlyModified?: boolean;
+  onlySingleBidder?: boolean;
+  isUte?: boolean;
+  q?: string;
+  limit?: number;
+} = {}): Promise<{ data: PublicContractRow[]; pagination: { total: number } }> {
+  const qs = new URLSearchParams();
+  if (filters.feedKind && filters.feedKind !== 'all') qs.set('feedKind', filters.feedKind);
+  if (filters.contractType && filters.contractType !== 'all') qs.set('contractType', filters.contractType);
+  if (filters.onlyModified) qs.set('onlyModified', 'true');
+  if (filters.onlySingleBidder) qs.set('onlySingleBidder', 'true');
+  if (filters.isUte) qs.set('isUte', 'true');
+  if (filters.q?.trim()) qs.set('q', filters.q.trim());
+  if (filters.limit) qs.set('limit', String(filters.limit));
+  const res = await fetch(`/api/procurement/contracts${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar contratos PLACSP (${res.status})`);
+  return (await res.json()) as { data: PublicContractRow[]; pagination: { total: number } };
+}
+
+export async function fetchSubsidyCalls(filters: {
+  grantingLevel?: string;
+  isMrr?: boolean;
+  q?: string;
+  limit?: number;
+} = {}): Promise<{ data: SubsidyCallRow[]; pagination: { total: number } }> {
+  const qs = new URLSearchParams();
+  if (filters.grantingLevel && filters.grantingLevel !== 'all') {
+    qs.set('grantingLevel', filters.grantingLevel);
+  }
+  if (filters.isMrr) qs.set('isMrr', 'true');
+  if (filters.q?.trim()) qs.set('q', filters.q.trim());
+  if (filters.limit) qs.set('limit', String(filters.limit));
+  const res = await fetch(`/api/procurement/subsidies/calls${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar convocatorias BDNS (${res.status})`);
+  return (await res.json()) as { data: SubsidyCallRow[]; pagination: { total: number } };
+}
+
+export async function fetchSubsidyGrants(filters: {
+  q?: string;
+  limit?: number;
+} = {}): Promise<{ data: SubsidyGrantRow[]; pagination: { total: number } }> {
+  const qs = new URLSearchParams();
+  if (filters.q?.trim()) qs.set('q', filters.q.trim());
+  if (filters.limit) qs.set('limit', String(filters.limit));
+  const res = await fetch(`/api/procurement/subsidies/grants${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar concesiones BDNS (${res.status})`);
+  return (await res.json()) as { data: SubsidyGrantRow[]; pagination: { total: number } };
+}
+
+export async function fetchProcurementEntities(q?: string): Promise<{ data: ProcurementEntityRow[] }> {
+  const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+  const res = await fetch(`/api/procurement/entities${qs}`);
+  if (!res.ok) throw new Error(`Error al cargar entidades (${res.status})`);
+  return (await res.json()) as { data: ProcurementEntityRow[] };
+}

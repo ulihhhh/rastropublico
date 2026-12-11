@@ -1,7 +1,7 @@
 # Estado actual — Rastro Público
 
 **Última actualización:** 2026-12-11  
-**Fase activa:** Fase 2 (Congreso y Senado) implementada y lista para ingesta + Fases 0, 1, 1.5, 1.6 y 1.7 operativas (**22 tablas**, **16 grupos parlamentarios**, **12 pestañas** y **92/92 tests**; siguiente hito: **Fase 3 Contratación Pública PLACSP y Subvenciones BDNS**, seguido de refresco global de datos)
+**Fase activa:** Fases 2 (Congreso y Senado) y 3 (PLACSP y BDNS) implementadas + Fases 0, 1, 1.5, 1.6 y 1.7 operativas (**26 tablas**, **13 pestañas** y **98/98 tests**; siguiente hito: **refresco global de datos** desde todas las fuentes y luego **Fases 4 y 5**)
 
 ---
 
@@ -9,7 +9,11 @@
 
 Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos** y el **reparto de 350 escaños consolidado tras el voto CERA**; solo quedan hitos externos futuros: proclamación oficial de totales de votos en el BOE / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
 
-- `npm test` (**92 tests unitarios**: `64` en `workers` y `28` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (**98 tests unitarios**: `68` en `workers` y `30` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- **Fase 3 operativa (Contratación pública PLACSP y Subvenciones BDNS):**
+  - Migración `0011_phase3_procurement_subsidies.sql` (`public_contracts`, `subsidy_calls`, `subsidy_grants` y `organization_aliases`).
+  - Núcleo puro determinista `procurement-core.ts` (4 tests) + workers `ingest-placsp` (feeds ATOM/CODICE licitaciones y contratos menores), `ingest-bdns` (API REST SNPSAP convocatorias y concesiones) y `resolve-entities` (detección de duplicados/variantes NIF/DIR3/UTE hacia `ai_review_queue` `entity_resolution`).
+  - Endpoints `/api/procurement/overview`, `/api/procurement/contracts`, `/api/procurement/subsidies/calls`, `/api/procurement/subsidies/grants` y `/api/procurement/entities` (2 tests en `procurement.test.ts`), soporte de fusión de entidades en `review-queue`, y pestaña web **Contratos y BDNS** (`ProcurementTab.tsx`).
 - **Fase 2 operativa (Actividad parlamentaria — Congreso y Senado):**
   - Migración `0010_phase2_parliament.sql` (`parliamentary_groups`, `parliamentary_initiatives`, `parliamentary_votes`, `parliamentary_vote_records` y `commitment_parliament_links` con índices HNSW `pgvector`) y **16 grupos parlamentarios** (9 Congreso + 7 Senado) sembrados y mapeados a `parties`.
   - Núcleo puro determinista `parliament-core.ts` (7 tests) + workers `ingest-congress`, `ingest-senate`, `import-parliament` y `match-parliament` (cruce híbrido `pgvector` + léxico hacia `ai_review_queue` con `task_type = 'parliament_match'`).

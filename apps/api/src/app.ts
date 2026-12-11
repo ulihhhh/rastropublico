@@ -14,17 +14,21 @@ import {
   legalActs,
   manifestoCommitments,
   manifestoDocuments,
+  organizationAliases,
   organizations,
   parliamentaryGroups,
   parliamentaryInitiatives,
   parliamentaryVoteRecords,
   parliamentaryVotes,
   parties,
+  publicContracts,
   publicStatements,
   resolveGovernmentTermForDate,
   scoreCommitmentRelevance,
   sources,
   statementCommitmentLinks,
+  subsidyCalls,
+  subsidyGrants,
   trackedCases,
   type CaseEventVerificationTier,
   type ImportanceLevel,
@@ -54,6 +58,7 @@ import {
   parseParliamentFilters,
   summarizePartyVotes,
 } from './parliament.js';
+import { parseProcurementFilters, summarizeProcurementMetrics } from './procurement.js';
 
 export type ReviewDecisionAction = 'approve' | 'edit' | 'reject';
 
@@ -2038,6 +2043,40 @@ export function createApp() {
         }
       }
 
+      if (existing.targetTable === 'organization_aliases' && existing.targetId) {
+        const [aliasRow] = await tx
+          .select()
+          .from(organizationAliases)
+          .where(eq(organizationAliases.id, existing.targetId))
+          .limit(1);
+
+        if (aliasRow) {
+          const aliasStatus = action === 'reject' ? 'rejected' : 'approved';
+          await tx
+            .update(organizationAliases)
+            .set({ reviewStatus: aliasStatus, reviewedAt: new Date() })
+            .where(eq(organizationAliases.id, aliasRow.id));
+
+          // Si se aprueba un alias de fusión de entidad, reasignar referencias del candidato a la entidad canónica
+          const candidateOrgId = Number(existing.proposedPayload.candidateOrgId ?? 0);
+          if (
+            aliasStatus === 'approved' &&
+            Number.isInteger(candidateOrgId) &&
+            candidateOrgId > 0 &&
+            candidateOrgId !== aliasRow.organizationId
+          ) {
+            await tx
+              .update(publicContracts)
+              .set({ awardeeOrgId: aliasRow.organizationId })
+              .where(eq(publicContracts.awardeeOrgId, candidateOrgId));
+            await tx
+              .update(subsidyGrants)
+              .set({ beneficiaryOrgId: aliasRow.organizationId })
+              .where(eq(subsidyGrants.beneficiaryOrgId, candidateOrgId));
+          }
+        }
+      }
+
       const mergedPayload = editedPayload
         ? {
             ...existing.proposedPayload,
@@ -3861,6 +3900,316 @@ export function createApp() {
       .limit(100);
 
     return c.json({ data: rows });
+  });
+
+  // --- Fase 3: Contratación pública (PLACSP) y Subvenciones (BDNS / SNPSAP) ---
+
+  app.get('/api/procurement/overview', async (c) => {
+    const [contractRows, callTotals, grantTotals, orgCounts, aliasCounts] = await Promise.all([
+      db
+        .select({
+          feedKind: publicContracts.feedKind,
+          contractingBodyName: publicContracts.contractingBodyName,
+          awardeeName: publicContracts.awardeeName,
+          awardeeTaxId: publicContracts.awardeeTaxId,
+          awardAmountEur: publicContracts.awardAmountEur,
+          finalAmountEur: publicContracts.finalAmountEur,
+          overrunPct: publicContracts.overrunPct,
+          offersReceived: publicContracts.offersReceived,
+          modificationsCount: publicContracts.modificationsCount,
+        })
+        .from(publicContracts),
+      db
+        .select({
+          count: sql<number>`count(*)::int`,
+          mrrCount: sql<number>`count(*) filter (where ${subsidyCalls.isMrr} = true)::int`,
+          totalBudget: sql<string>`coalesce(sum(${subsidyCalls.budgetAmountEur}), 0)::text`,
+        })
+        .from(subsidyCalls),
+      db
+        .select({
+          count: sql<number>`count(*)::int`,
+          totalGranted: sql<string>`coalesce(sum(${subsidyGrants.amountEur}), 0)::text`,
+        })
+        .from(subsidyGrants),
+      db.select({ count: sql<number>`count(*)::int` }).from(organizations),
+      db
+        .select({
+          reviewStatus: organizationAliases.reviewStatus,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(organizationAliases)
+        .groupBy(organizationAliases.reviewStatus),
+    ]);
+
+    const metrics = summarizeProcurementMetrics(
+      contractRows.map((r) => ({
+        feedKind: r.feedKind,
+        contractingBodyName: r.contractingBodyName,
+        awardeeName: r.awardeeName,
+        awardeeTaxId: r.awardeeTaxId,
+        awardAmountEur: r.awardAmountEur !== null ? Number(r.awardAmountEur) : null,
+        finalAmountEur: r.finalAmountEur !== null ? Number(r.finalAmountEur) : null,
+        overrunPct: r.overrunPct !== null ? Number(r.overrunPct) : null,
+        offersReceived: r.offersReceived,
+        modificationsCount: r.modificationsCount,
+      })),
+    );
+
+    const minorContractsCount = contractRows.filter((r) => r.feedKind === 'contrato_menor').length;
+
+    return c.json({
+      totals: {
+        contracts: metrics.totalContracts,
+        minorContracts: minorContractsCount,
+        totalAwardedEur: metrics.totalAwardedEur,
+        subsidyCalls: callTotals[0]?.count ?? 0,
+        mrrCalls: callTotals[0]?.mrrCount ?? 0,
+        totalCallsBudgetEur: Number(callTotals[0]?.totalBudget ?? 0),
+        subsidyGrants: grantTotals[0]?.count ?? 0,
+        totalGrantedEur: Number(grantTotals[0]?.totalGranted ?? 0),
+        organizations: orgCounts[0]?.count ?? 0,
+        approvedAliases: aliasCounts.find((a) => a.reviewStatus === 'approved')?.count ?? 0,
+        pendingAliases: aliasCounts.find((a) => a.reviewStatus === 'pending')?.count ?? 0,
+      },
+      indicators: metrics,
+    });
+  });
+
+  app.get('/api/procurement/contracts', async (c) => {
+    const f = parseProcurementFilters({
+      feedKind: c.req.query('feedKind'),
+      statusCode: c.req.query('statusCode'),
+      contractType: c.req.query('contractType'),
+      procedureType: c.req.query('procedureType'),
+      policyArea: c.req.query('policyArea'),
+      isUte: c.req.query('isUte'),
+      onlyModified: c.req.query('onlyModified'),
+      onlySingleBidder: c.req.query('onlySingleBidder'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.feedKind) conds.push(eq(publicContracts.feedKind, f.feedKind));
+    if (f.statusCode) conds.push(eq(publicContracts.statusCode, f.statusCode));
+    if (f.contractType) conds.push(eq(publicContracts.contractType, f.contractType));
+    if (f.procedureType) conds.push(eq(publicContracts.procedureType, f.procedureType));
+    if (f.policyArea) conds.push(eq(publicContracts.policyArea, f.policyArea));
+    if (f.isUte) conds.push(eq(publicContracts.isUte, true));
+    if (f.onlyModified) conds.push(sql`${publicContracts.modificationsCount} > 0`);
+    if (f.onlySingleBidder) conds.push(eq(publicContracts.offersReceived, 1));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(publicContracts.title, pattern),
+          ilike(publicContracts.expediente, pattern),
+          ilike(publicContracts.contractingBodyName, pattern),
+          ilike(publicContracts.awardeeName, pattern),
+          ilike(publicContracts.awardeeTaxId, pattern),
+        )!,
+      );
+    }
+
+    const whereClause = conds.length > 0 ? and(...conds) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select({
+          id: publicContracts.id,
+          expediente: publicContracts.expediente,
+          feedKind: publicContracts.feedKind,
+          statusCode: publicContracts.statusCode,
+          title: publicContracts.title,
+          contractType: publicContracts.contractType,
+          procedureType: publicContracts.procedureType,
+          cpvCode: publicContracts.cpvCode,
+          policyArea: publicContracts.policyArea,
+          contractingBodyName: publicContracts.contractingBodyName,
+          contractingBodyDir3: publicContracts.contractingBodyDir3,
+          awardeeName: publicContracts.awardeeName,
+          awardeeTaxId: publicContracts.awardeeTaxId,
+          isUte: publicContracts.isUte,
+          budgetAmountEur: publicContracts.budgetAmountEur,
+          awardAmountEur: publicContracts.awardAmountEur,
+          finalAmountEur: publicContracts.finalAmountEur,
+          overrunPct: publicContracts.overrunPct,
+          offersReceived: publicContracts.offersReceived,
+          modificationsCount: publicContracts.modificationsCount,
+          extensionsCount: publicContracts.extensionsCount,
+          publishedAt: publicContracts.publishedAt,
+          awardedAt: publicContracts.awardedAt,
+          sourceUrl: publicContracts.sourceUrl,
+        })
+        .from(publicContracts)
+        .where(whereClause)
+        .orderBy(desc(publicContracts.awardedAt), desc(publicContracts.publishedAt), desc(publicContracts.id))
+        .limit(f.limit)
+        .offset(f.offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(publicContracts)
+        .where(whereClause),
+    ]);
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        budgetAmountEur: r.budgetAmountEur !== null ? Number(r.budgetAmountEur) : null,
+        awardAmountEur: r.awardAmountEur !== null ? Number(r.awardAmountEur) : null,
+        finalAmountEur: r.finalAmountEur !== null ? Number(r.finalAmountEur) : null,
+        overrunPct: r.overrunPct !== null ? Number(r.overrunPct) : null,
+      })),
+      pagination: { total: countRows[0]?.total ?? 0, limit: f.limit, offset: f.offset },
+    });
+  });
+
+  app.get('/api/procurement/subsidies/calls', async (c) => {
+    const f = parseProcurementFilters({
+      grantingLevel: c.req.query('grantingLevel'),
+      isMrr: c.req.query('isMrr'),
+      policyArea: c.req.query('policyArea'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.grantingLevel) conds.push(eq(subsidyCalls.grantingLevel, f.grantingLevel));
+    if (f.isMrr) conds.push(eq(subsidyCalls.isMrr, true));
+    if (f.policyArea) conds.push(eq(subsidyCalls.policyArea, f.policyArea));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(subsidyCalls.title, pattern),
+          ilike(subsidyCalls.bdnsCode, pattern),
+          ilike(subsidyCalls.grantingBodyName, pattern),
+        )!,
+      );
+    }
+
+    const whereClause = conds.length > 0 ? and(...conds) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select()
+        .from(subsidyCalls)
+        .where(whereClause)
+        .orderBy(desc(subsidyCalls.publishedAt), desc(subsidyCalls.id))
+        .limit(f.limit)
+        .offset(f.offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(subsidyCalls)
+        .where(whereClause),
+    ]);
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        budgetAmountEur: r.budgetAmountEur !== null ? Number(r.budgetAmountEur) : null,
+      })),
+      pagination: { total: countRows[0]?.total ?? 0, limit: f.limit, offset: f.offset },
+    });
+  });
+
+  app.get('/api/procurement/subsidies/grants', async (c) => {
+    const f = parseProcurementFilters({
+      policyArea: c.req.query('policyArea'),
+      minAmount: c.req.query('minAmount'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+    const bdnsCode = c.req.query('bdnsCode')?.trim();
+
+    const conds: SQL[] = [];
+    if (bdnsCode) conds.push(eq(subsidyGrants.bdnsCode, bdnsCode));
+    if (f.policyArea) conds.push(eq(subsidyGrants.policyArea, f.policyArea));
+    if (f.minAmount) conds.push(gte(subsidyGrants.amountEur, f.minAmount.toFixed(2)));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(subsidyGrants.beneficiaryName, pattern),
+          ilike(subsidyGrants.beneficiaryTaxId, pattern),
+          ilike(subsidyGrants.callTitle, pattern),
+          ilike(subsidyGrants.bdnsCode, pattern),
+        )!,
+      );
+    }
+
+    const whereClause = conds.length > 0 ? and(...conds) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select()
+        .from(subsidyGrants)
+        .where(whereClause)
+        .orderBy(desc(subsidyGrants.amountEur), desc(subsidyGrants.grantedAt))
+        .limit(f.limit)
+        .offset(f.offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(subsidyGrants)
+        .where(whereClause),
+    ]);
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        amountEur: Number(r.amountEur),
+        equivalentAidEur: r.equivalentAidEur !== null ? Number(r.equivalentAidEur) : null,
+      })),
+      pagination: { total: countRows[0]?.total ?? 0, limit: f.limit, offset: f.offset },
+    });
+  });
+
+  app.get('/api/procurement/entities', async (c) => {
+    const q = c.req.query('q')?.trim();
+    const conds: SQL[] = [];
+    if (q) {
+      const pattern = `%${q}%`;
+      conds.push(
+        or(
+          ilike(organizations.name, pattern),
+          ilike(organizations.taxId, pattern),
+          ilike(organizations.dir3Code, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select({
+        id: organizations.id,
+        slug: organizations.slug,
+        name: organizations.name,
+        taxId: organizations.taxId,
+        dir3Code: organizations.dir3Code,
+        bmeTicker: organizations.bmeTicker,
+        orgType: organizations.orgType,
+        isIbex35: organizations.isIbex35,
+        isStateOwned: organizations.isStateOwned,
+        contractsWonCount: sql<number>`(select count(*)::int from public_contracts pc where pc.awardee_org_id = ${organizations.id})`,
+        contractsWonEur: sql<string>`coalesce((select sum(coalesce(pc.final_amount_eur, pc.award_amount_eur, 0)) from public_contracts pc where pc.awardee_org_id = ${organizations.id}), 0)::text`,
+        grantsCount: sql<number>`(select count(*)::int from subsidy_grants sg where sg.beneficiary_org_id = ${organizations.id})`,
+        grantsEur: sql<string>`coalesce((select sum(sg.amount_eur) from subsidy_grants sg where sg.beneficiary_org_id = ${organizations.id}), 0)::text`,
+      })
+      .from(organizations)
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(organizations.id))
+      .limit(60);
+
+    return c.json({
+      data: rows.map((r) => ({
+        ...r,
+        contractsWonEur: Number(r.contractsWonEur),
+        grantsEur: Number(r.grantsEur),
+      })),
+    });
   });
 
   return app;
