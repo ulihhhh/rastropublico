@@ -1765,3 +1765,144 @@ export async function fetchProcurementEntities(q?: string): Promise<{ data: Proc
   if (!res.ok) throw new Error(`Error al cargar entidades (${res.status})`);
   return (await res.json()) as { data: ProcurementEntityRow[] };
 }
+
+// --- Fase 4: Cuentas públicas, empresas estratégicas (SEPI/IBEX/CNMV), TCU/AIReF y OCI ---
+
+export interface GovernanceOverviewResponse {
+  totals: {
+    shareholdings: number;
+    ibexWithStateCount: number;
+    majorityControlCount: number;
+    cnmvFilings: number;
+    auditReports: number;
+    irregularityAudits: number;
+    conflictResolutions: number;
+    revolvingDoorCount: number;
+  };
+  byHolder: Array<{
+    holderSlug: string;
+    holderName: string;
+    companiesCount: number;
+    majorityCount: number;
+    ibexCount: number;
+    avgOwnershipPct: number;
+  }>;
+}
+
+export interface StateShareholdingRow {
+  id: number;
+  holderName: string;
+  holderSlug: string;
+  ownershipPct: number;
+  sector: string;
+  isMajorityControl: boolean;
+  isStrategic: boolean;
+  asOfDate: string;
+  sourceUrl: string;
+  notes: string | null;
+  orgId: number;
+  orgName: string;
+  taxId: string | null;
+  bmeTicker: string | null;
+  isIbex35: boolean;
+  isStateOwned: boolean;
+}
+
+export interface AuditReportRow {
+  id: number;
+  organism: string;
+  reportNumber: string | null;
+  scope: string;
+  title: string;
+  auditedEntityName: string | null;
+  fiscalYear: number | null;
+  publishedAt: string;
+  summary: string | null;
+  keyFindings: string[];
+  irregularitiesFlagged: boolean;
+  sourceUrl: string;
+}
+
+export interface ConflictResolutionRow {
+  id: number;
+  officialName: string;
+  previousRole: string;
+  previousDepartment: string | null;
+  targetEntityName: string;
+  targetActivity: string | null;
+  decisionType: string;
+  resolutionDate: string;
+  coolingOffDays: number | null;
+  isRevolvingDoor: boolean;
+  conditionsNote: string | null;
+  sourceUrl: string;
+}
+
+export interface CnmvFilingRow {
+  id: number;
+  issuerName: string;
+  bmeTicker: string | null;
+  filingKind: string;
+  title: string;
+  summary: string | null;
+  publishedAt: string;
+  sourceUrl: string;
+}
+
+export async function fetchGovernanceOverview(): Promise<GovernanceOverviewResponse> {
+  const res = await fetch('/api/governance/overview');
+  if (!res.ok) throw new Error(`Error al cargar resumen de control y empresas (${res.status})`);
+  return (await res.json()) as GovernanceOverviewResponse;
+}
+
+export async function fetchStateShareholdings(params?: {
+  holder?: string;
+  onlyIbex?: boolean;
+  q?: string;
+}): Promise<{ data: StateShareholdingRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.holder && params.holder !== 'all') qs.set('holder', params.holder);
+  if (params?.onlyIbex) qs.set('onlyIbex', 'true');
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const res = await fetch(`/api/governance/shareholdings${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar participaciones estatales (${res.status})`);
+  return (await res.json()) as { data: StateShareholdingRow[] };
+}
+
+export async function fetchAuditReports(params?: {
+  organism?: string;
+  scope?: string;
+  onlyIrregularities?: boolean;
+  q?: string;
+}): Promise<{ data: AuditReportRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.organism && params.organism !== 'all') qs.set('organism', params.organism);
+  if (params?.scope && params.scope !== 'all') qs.set('scope', params.scope);
+  if (params?.onlyIrregularities) qs.set('onlyIrregularities', 'true');
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const res = await fetch(`/api/governance/audits${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar informes de fiscalización (${res.status})`);
+  return (await res.json()) as { data: AuditReportRow[] };
+}
+
+export async function fetchConflictResolutions(params?: {
+  onlyRevolvingDoor?: boolean;
+  q?: string;
+}): Promise<{ data: ConflictResolutionRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.onlyRevolvingDoor) qs.set('onlyRevolvingDoor', 'true');
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const res = await fetch(`/api/governance/conflicts${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar resoluciones OCI (${res.status})`);
+  return (await res.json()) as { data: ConflictResolutionRow[] };
+}
+
+export async function fetchCnmvFilings(params?: {
+  q?: string;
+}): Promise<{ data: CnmvFilingRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const res = await fetch(`/api/governance/cnmv${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar hechos relevantes CNMV (${res.status})`);
+  return (await res.json()) as { data: CnmvFilingRow[] };
+}

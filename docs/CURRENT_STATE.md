@@ -1,7 +1,7 @@
 # Estado actual — Rastro Público
 
 **Última actualización:** 2026-12-11  
-**Fase activa:** Fases 2 (Congreso y Senado) y 3 (PLACSP y BDNS) implementadas + Fases 0, 1, 1.5, 1.6 y 1.7 operativas (**26 tablas**, **13 pestañas** y **98/98 tests**; siguiente hito: **refresco global de datos** desde todas las fuentes y luego **Fases 4 y 5**)
+**Fase activa:** Fases 2 (Congreso/Senado), 3 (PLACSP/BDNS) y 4 (Cuentas públicas, SEPI/IBEX/CNMV, TCU/AIReF y OCI) implementadas (**30 tablas**, **12 indicadores**, **14 pestañas** y **103/103 tests**; siguiente hito: **Fase 5 Eje Estado ↔ CCAA y consolidación informativa**)
 
 ---
 
@@ -9,7 +9,11 @@
 
 Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos** y el **reparto de 350 escaños consolidado tras el voto CERA**; solo quedan hitos externos futuros: proclamación oficial de totales de votos en el BOE / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
 
-- `npm test` (**98 tests unitarios**: `68` en `workers` y `30` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (**103 tests unitarios**: `71` en `workers` y `32` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- **Fase 4 operativa (Cuentas públicas, SEPI/IBEX/CNMV, TCU/AIReF y OCI):**
+  - Migración `0012_phase4_governance_accounts.sql` (`state_shareholdings`, `cnmv_filings`, `audit_reports` y `conflict_resolutions`), **11 participaciones estatales** sembradas (SEPI, FROB, ENAIRE) y **3 nuevas series fiscales** (deuda pública PDE, gasto público e ingresos públicos % PIB) añadidas a `ingest-indicators`.
+  - Núcleo determinista `governance-core.ts` (3 tests) + workers `ingest-governance` (RSS AIReF y CNMV) e `import-governance` (dossiers TCU/AIReF/OCI/CNMV).
+  - Endpoints `/api/governance/overview`, `/api/governance/shareholdings`, `/api/governance/audits`, `/api/governance/conflicts` y `/api/governance/cnmv` (2 tests en `governance.test.ts`), y pestaña web **SEPI y Control** (`GovernanceTab.tsx`).
 - **Fase 3 operativa (Contratación pública PLACSP y Subvenciones BDNS):**
   - Migración `0011_phase3_procurement_subsidies.sql` (`public_contracts`, `subsidy_calls`, `subsidy_grants` y `organization_aliases`).
   - Núcleo puro determinista `procurement-core.ts` (4 tests) + workers `ingest-placsp` (feeds ATOM/CODICE licitaciones y contratos menores), `ingest-bdns` (API REST SNPSAP convocatorias y concesiones) y `resolve-entities` (detección de duplicados/variantes NIF/DIR3/UTE hacia `ai_review_queue` `entity_resolution`).

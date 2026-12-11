@@ -25,6 +25,7 @@ import {
 import { CasesTab, VERIFICATION_TIER_META } from './CasesTab';
 import { CompareTab } from './CompareTab';
 import { FulfillmentTab } from './FulfillmentTab';
+import { GovernanceTab } from './GovernanceTab';
 import { IndicatorsTab } from './IndicatorsTab';
 import { ParliamentTab } from './ParliamentTab';
 import { ProcurementTab } from './ProcurementTab';
@@ -44,6 +45,7 @@ type Tab =
   | 'boe'
   | 'parlamento'
   | 'contratacion'
+  | 'control'
   | 'casos'
   | 'comparecencias'
   | 'indicadores'
@@ -1272,6 +1274,7 @@ export function App() {
               ['boe', 'BOE'],
               ['parlamento', 'Parlamento'],
               ['contratacion', 'Contratos y BDNS'],
+              ['control', 'SEPI y Control'],
               [
                 'casos',
                 data && data.stats.casesCount > 0
@@ -2079,6 +2082,8 @@ export function App() {
             {tab === 'contratacion' && (
               <ProcurementTab policyAreaLabels={POLICY_AREA_LABELS} />
             )}
+
+            {tab === 'control' && <GovernanceTab />}
 
             {tab === 'fuentes' && (
               <section className="card">

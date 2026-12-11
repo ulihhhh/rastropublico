@@ -1032,3 +1032,132 @@ export const organizationAliases = pgTable(
     index('organization_aliases_review_idx').on(t.reviewStatus),
   ],
 );
+
+// --- Fase 4: Cuentas públicas, empresas estratégicas (SEPI/IBEX/CNMV), TCU y OCI ---
+
+export type AuditOrganism = 'tribunal_cuentas' | 'airef' | 'igae' | 'other';
+export type AuditScope = 'partidos' | 'fundaciones' | 'sector_publico' | 'contratacion' | 'sostenibilidad_fiscal' | 'other';
+export type ConflictDecisionType = 'authorized' | 'authorized_with_conditions' | 'denied' | 'compatible' | 'incompatible' | 'other';
+
+// 25. Participaciones estatales en empresas estratégicas (SEPI, FROB, ENAIRE, Patrimonio del Estado)
+export const stateShareholdings = pgTable(
+  'state_shareholdings',
+  {
+    id: serial('id').primaryKey(),
+    organizationId: integer('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    holderName: text('holder_name').notNull(), // SEPI | FROB | ENAIRE | Patrimonio del Estado | Ministerio de Hacienda
+    holderSlug: text('holder_slug').notNull(),
+    ownershipPct: numeric('ownership_pct', { precision: 6, scale: 3 }).notNull(),
+    sector: text('sector').notNull(),
+    isMajorityControl: boolean('is_majority_control').notNull().default(false),
+    isStrategic: boolean('is_strategic').notNull().default(true),
+    asOfDate: timestamp('as_of_date', { withTimezone: true }).notNull(),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('state_shareholdings_org_holder_idx').on(t.organizationId, t.holderSlug),
+    index('state_shareholdings_holder_idx').on(t.holderSlug),
+  ],
+);
+
+// 26. Hechos relevantes, información privilegiada y participaciones significativas (CNMV)
+export const cnmvFilings = pgTable(
+  'cnmv_filings',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    organizationId: integer('organization_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    issuerName: text('issuer_name').notNull(),
+    bmeTicker: text('bme_ticker'),
+    filingKind: text('filing_kind').notNull().default('other_relevant_info'), // inside_info | other_relevant_info | significant_holding | corporate_governance
+    title: text('title').notNull(),
+    summary: text('summary'),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('cnmv_filings_external_id_idx').on(t.externalId),
+    index('cnmv_filings_org_idx').on(t.organizationId),
+    index('cnmv_filings_published_idx').on(t.publishedAt),
+    index('cnmv_filings_ticker_idx').on(t.bmeTicker),
+  ],
+);
+
+// 27. Informes de fiscalización del Tribunal de Cuentas y evaluaciones de la AIReF
+export const auditReports = pgTable(
+  'audit_reports',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    organism: text('organism').notNull().default('tribunal_cuentas'), // tribunal_cuentas | airef | igae | other
+    reportNumber: text('report_number'),
+    scope: text('scope').notNull().default('sector_publico'), // partidos | fundaciones | sector_publico | contratacion | sostenibilidad_fiscal | other
+    title: text('title').notNull(),
+    auditedEntityName: text('audited_entity_name'),
+    auditedOrgId: integer('audited_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    auditedPartyId: integer('audited_party_id').references(() => parties.id, {
+      onDelete: 'set null',
+    }),
+    fiscalYear: integer('fiscal_year'),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    summary: text('summary'),
+    keyFindings: jsonb('key_findings').$type<string[]>().default([]).notNull(),
+    irregularitiesFlagged: boolean('irregularities_flagged').notNull().default(false),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('audit_reports_external_id_idx').on(t.externalId),
+    index('audit_reports_organism_scope_idx').on(t.organism, t.scope),
+    index('audit_reports_published_idx').on(t.publishedAt),
+    index('audit_reports_party_idx').on(t.auditedPartyId),
+  ],
+);
+
+// 28. Resoluciones de la Oficina de Conflictos de Intereses (OCI — compatibilidades y puertas giratorias)
+export const conflictResolutions = pgTable(
+  'conflict_resolutions',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    officialName: text('official_name').notNull(),
+    previousRole: text('previous_role').notNull(),
+    previousDepartment: text('previous_department'),
+    targetEntityName: text('target_entity_name').notNull(),
+    targetOrgId: integer('target_org_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    targetActivity: text('target_activity'),
+    decisionType: text('decision_type').notNull().default('authorized'), // authorized | authorized_with_conditions | denied | compatible | incompatible | other
+    resolutionDate: timestamp('resolution_date', { withTimezone: true }).notNull(),
+    coolingOffDays: integer('cooling_off_days'),
+    isRevolvingDoor: boolean('is_revolving_door').notNull().default(false),
+    conditionsNote: text('conditions_note'),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('conflict_resolutions_external_id_idx').on(t.externalId),
+    index('conflict_resolutions_date_idx').on(t.resolutionDate),
+    index('conflict_resolutions_decision_idx').on(t.decisionType),
+    index('conflict_resolutions_target_org_idx').on(t.targetOrgId),
+  ],
+);

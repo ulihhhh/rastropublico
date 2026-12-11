@@ -71,6 +71,8 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- ingest-placsp [--feed=all|licitaciones|menores] [--max-pages=2] [--limit=200] [--file=...] [--dry-run]` — ingiere feeds ATOM/CODICE de PLACSP (licitaciones, modificados y contratos menores) normalizando entidades
 - `npm run worker -- ingest-bdns [--target=all|calls|grants] [--pages=2] [--page-size=50] [--file=...] [--dry-run]` — ingiere convocatorias y concesiones desde la API REST pública de la BDNS / SNPSAP
 - `npm run worker -- resolve-entities [--min-similarity=0.82] [--dry-run]` — detecta duplicados/variantes en `organizations` (NIF/CIF, DIR3, UTEs) y propone alias en `ai_review_queue`
+- `npm run worker -- ingest-governance [--dry-run]` — ingiere RSS oficiales de AIReF y CNMV (Fase 4: control fiscal y hechos relevantes)
+- `npm run worker -- import-governance --file=<dossier.json> [--dry-run]` — importa dossiers verificados de CNMV, Tribunal de Cuentas / AIReF y resoluciones OCI
 
 ## Documentación
 

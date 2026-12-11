@@ -80,6 +80,28 @@ const LIVE_INDICATOR_FETCHERS: ApiFetcherDef[] = [
       `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/irt_lt_mcby_m?geo=ES&geo=DE&sinceTimePeriod=${sinceYear}-01`,
     parse: parseEurostatRiskPremiumJson,
   },
+  // Fase 4: Cuentas públicas detalladas (BdE / IGAE / Eurostat)
+  {
+    slug: 'deuda-publica-pde',
+    label: 'Eurostat / BdE — Deuda pública PDE % PIB (gov_10dd_edpt1)',
+    url: (sinceYear) =>
+      `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10dd_edpt1?geo=ES&unit=PC_GDP&na_item=GD&sector=S13&sinceTimePeriod=${sinceYear}`,
+    parse: parseEurostatSingleSeriesJson,
+  },
+  {
+    slug: 'gasto-publico-pib',
+    label: 'Eurostat / IGAE — Gasto público total % PIB (gov_10a_main)',
+    url: (sinceYear) =>
+      `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?geo=ES&unit=PC_GDP&na_item=TE&sector=S13&sinceTimePeriod=${sinceYear}`,
+    parse: parseEurostatSingleSeriesJson,
+  },
+  {
+    slug: 'ingresos-publicos-pib',
+    label: 'Eurostat / IGAE — Ingresos públicos totales % PIB (gov_10a_main)',
+    url: (sinceYear) =>
+      `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?geo=ES&unit=PC_GDP&na_item=TR&sector=S13&sinceTimePeriod=${sinceYear}`,
+    parse: parseEurostatSingleSeriesJson,
+  },
 ];
 
 async function upsertObservations(

@@ -1,10 +1,13 @@
 import crypto from 'node:crypto';
 import {
   aiReviewQueue,
+  auditReports,
   caseEvents,
   caseLinks,
+  cnmvFilings,
   commitmentLegalMatches,
   commitmentParliamentLinks,
+  conflictResolutions,
   db,
   defaultScoreForImportance,
   governmentTerms,
@@ -26,6 +29,7 @@ import {
   resolveGovernmentTermForDate,
   scoreCommitmentRelevance,
   sources,
+  stateShareholdings,
   statementCommitmentLinks,
   subsidyCalls,
   subsidyGrants,
@@ -59,6 +63,7 @@ import {
   summarizePartyVotes,
 } from './parliament.js';
 import { parseProcurementFilters, summarizeProcurementMetrics } from './procurement.js';
+import { parseGovernanceFilters, summarizeShareholdingsByHolder } from './governance.js';
 
 export type ReviewDecisionAction = 'approve' | 'edit' | 'reject';
 
@@ -4210,6 +4215,212 @@ export function createApp() {
         grantsEur: Number(r.grantsEur),
       })),
     });
+  });
+
+  // --- Fase 4: Cuentas públicas, empresas estratégicas (SEPI/IBEX/CNMV), TCU/AIReF y OCI ---
+
+  app.get('/api/governance/overview', async (c) => {
+    const [shareRows, cnmvCounts, auditCounts, conflictCounts] = await Promise.all([
+      db
+        .select({
+          holderSlug: stateShareholdings.holderSlug,
+          holderName: stateShareholdings.holderName,
+          ownershipPct: stateShareholdings.ownershipPct,
+          isMajorityControl: stateShareholdings.isMajorityControl,
+          isIbex35: organizations.isIbex35,
+        })
+        .from(stateShareholdings)
+        .innerJoin(organizations, eq(stateShareholdings.organizationId, organizations.id)),
+      db.select({ count: sql<number>`count(*)::int` }).from(cnmvFilings),
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          flagged: sql<number>`count(*) filter (where ${auditReports.irregularitiesFlagged} = true)::int`,
+        })
+        .from(auditReports),
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          revolving: sql<number>`count(*) filter (where ${conflictResolutions.isRevolvingDoor} = true)::int`,
+        })
+        .from(conflictResolutions),
+    ]);
+
+    const normalizedShares = shareRows.map((r) => ({
+      ...r,
+      ownershipPct: Number(r.ownershipPct),
+    }));
+
+    return c.json({
+      totals: {
+        shareholdings: normalizedShares.length,
+        ibexWithStateCount: normalizedShares.filter((r) => r.isIbex35).length,
+        majorityControlCount: normalizedShares.filter((r) => r.isMajorityControl).length,
+        cnmvFilings: cnmvCounts[0]?.count ?? 0,
+        auditReports: auditCounts[0]?.total ?? 0,
+        irregularityAudits: auditCounts[0]?.flagged ?? 0,
+        conflictResolutions: conflictCounts[0]?.total ?? 0,
+        revolvingDoorCount: conflictCounts[0]?.revolving ?? 0,
+      },
+      byHolder: summarizeShareholdingsByHolder(normalizedShares),
+    });
+  });
+
+  app.get('/api/governance/shareholdings', async (c) => {
+    const f = parseGovernanceFilters({
+      holder: c.req.query('holder'),
+      onlyIbex: c.req.query('onlyIbex'),
+      onlyMajority: c.req.query('onlyMajority'),
+      q: c.req.query('q'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.holder) conds.push(eq(stateShareholdings.holderSlug, f.holder));
+    if (f.onlyIbex) conds.push(eq(organizations.isIbex35, true));
+    if (f.onlyMajority) conds.push(eq(stateShareholdings.isMajorityControl, true));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(organizations.name, pattern),
+          ilike(organizations.bmeTicker, pattern),
+          ilike(stateShareholdings.sector, pattern),
+          ilike(stateShareholdings.holderName, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select({
+        id: stateShareholdings.id,
+        holderName: stateShareholdings.holderName,
+        holderSlug: stateShareholdings.holderSlug,
+        ownershipPct: stateShareholdings.ownershipPct,
+        sector: stateShareholdings.sector,
+        isMajorityControl: stateShareholdings.isMajorityControl,
+        isStrategic: stateShareholdings.isStrategic,
+        asOfDate: stateShareholdings.asOfDate,
+        sourceUrl: stateShareholdings.sourceUrl,
+        notes: stateShareholdings.notes,
+        orgId: organizations.id,
+        orgName: organizations.name,
+        taxId: organizations.taxId,
+        bmeTicker: organizations.bmeTicker,
+        isIbex35: organizations.isIbex35,
+        isStateOwned: organizations.isStateOwned,
+      })
+      .from(stateShareholdings)
+      .innerJoin(organizations, eq(stateShareholdings.organizationId, organizations.id))
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(stateShareholdings.ownershipPct), asc(organizations.name));
+
+    return c.json({
+      data: rows.map((r) => ({ ...r, ownershipPct: Number(r.ownershipPct) })),
+    });
+  });
+
+  app.get('/api/governance/audits', async (c) => {
+    const f = parseGovernanceFilters({
+      organism: c.req.query('organism'),
+      scope: c.req.query('scope'),
+      onlyIrregularities: c.req.query('onlyIrregularities'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.organism) conds.push(eq(auditReports.organism, f.organism));
+    if (f.scope) conds.push(eq(auditReports.scope, f.scope));
+    if (f.onlyIrregularities) conds.push(eq(auditReports.irregularitiesFlagged, true));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(auditReports.title, pattern),
+          ilike(auditReports.summary, pattern),
+          ilike(auditReports.auditedEntityName, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(auditReports)
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(auditReports.publishedAt), desc(auditReports.id))
+      .limit(f.limit)
+      .offset(f.offset);
+
+    return c.json({ data: rows });
+  });
+
+  app.get('/api/governance/conflicts', async (c) => {
+    const f = parseGovernanceFilters({
+      decisionType: c.req.query('decisionType'),
+      onlyRevolvingDoor: c.req.query('onlyRevolvingDoor'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.decisionType) conds.push(eq(conflictResolutions.decisionType, f.decisionType));
+    if (f.onlyRevolvingDoor) conds.push(eq(conflictResolutions.isRevolvingDoor, true));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(conflictResolutions.officialName, pattern),
+          ilike(conflictResolutions.previousRole, pattern),
+          ilike(conflictResolutions.targetEntityName, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(conflictResolutions)
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(conflictResolutions.resolutionDate), desc(conflictResolutions.id))
+      .limit(f.limit)
+      .offset(f.offset);
+
+    return c.json({ data: rows });
+  });
+
+  app.get('/api/governance/cnmv', async (c) => {
+    const f = parseGovernanceFilters({
+      filingKind: c.req.query('filingKind'),
+      ticker: c.req.query('ticker'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.filingKind) conds.push(eq(cnmvFilings.filingKind, f.filingKind));
+    if (f.ticker) conds.push(eq(cnmvFilings.bmeTicker, f.ticker));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(cnmvFilings.issuerName, pattern),
+          ilike(cnmvFilings.title, pattern),
+          ilike(cnmvFilings.bmeTicker, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(cnmvFilings)
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(cnmvFilings.publishedAt), desc(cnmvFilings.id))
+      .limit(f.limit)
+      .offset(f.offset);
+
+    return c.json({ data: rows });
   });
 
   return app;

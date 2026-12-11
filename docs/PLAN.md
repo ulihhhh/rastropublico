@@ -106,14 +106,14 @@ Objetivo: seguir el destino del dinero público y vincular adjudicatarios y bene
 - [x] Resolución y normalización de entidades sobre `organizations` (NIF/CIF, DIR3, UTEs y variantes de razón social) con tabla `organization_aliases`, worker `resolve-entities` y revisión humana (`entity_resolution`) en `ai_review_queue`.
 - [x] Indicadores objetivos de contratación (índice HHI de concentración de adjudicatarios, sobrecostes/modificados, licitador único y recurrencia ≥ 3 de contratos menores por órgano/adjudicatario) expuestos en `/api/procurement/*` y la pestaña web **Contratos y BDNS**.
 
-### Fase 4 — Cuentas públicas, empresas estratégicas y conflictos de interés
+### Fase 4 — Cuentas públicas, empresas estratégicas y conflictos de interés *(implementada)*
 
 Objetivo: ofrecer contexto fiscal detallado, societario y de gobernanza ampliando el motor de series temporales (`indicator_definitions` / `indicator_observations`) estrenado en la Fase 1.7.
 
-- [ ] Series detalladas de ejecución presupuestaria mensual por partidas, recaudación por figura tributaria y deuda pública PDE (IGAE/INVENTE, AEAT, Banco de España, AIReF).
-- [ ] Mapa de participaciones estatales y grandes cotizadas: SEPI (`isStateOwned`), IBEX 35 (`isIbex35`, `bmeTicker`) y hechos relevantes/participaciones de la CNMV.
-- [ ] Informes de fiscalización del Tribunal de Cuentas (partidos, fundaciones y sector público).
-- [ ] Resoluciones de la Oficina de Conflictos de Intereses (OCI) sobre compatibilidades y puertas giratorias.
+- [x] Series detalladas de deuda pública PDE, gasto público total e ingresos públicos totales (% PIB, BdE / IGAE / Eurostat `gov_10dd_edpt1` y `gov_10a_main`) integradas automáticamente en `ingest-indicators` y la pestaña **Indicadores**.
+- [x] Mapa de participaciones estatales y grandes cotizadas (`state_shareholdings` + `cnmv_filings`): 11 participaciones estratégicas sembradas (SEPI, FROB, ENAIRE sobre Telefónica, Indra, Redeia, Enagás, Aena, CaixaBank, Navantia, Correos, TRAGSA, Ebro Foods y Airbus) + ingesta RSS CNMV.
+- [x] Informes de fiscalización del Tribunal de Cuentas y evaluaciones de la AIReF (`audit_reports` + parser RSS/JSON `governance-core.ts` con clasificación por ámbito y detección de alertas/reparos).
+- [x] Resoluciones de la Oficina de Conflictos de Intereses (`conflict_resolutions` con cálculo de `cooling_off_days` y detección automática de puertas giratorias) y pestaña web **SEPI y Control** (`GovernanceTab.tsx`).
 
 ### Fase 5 — Eje Estado ↔ CCAA y consolidación informativa
 

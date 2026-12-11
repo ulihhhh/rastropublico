@@ -8,6 +8,7 @@ import { runBenchmarkEmbeddings } from './jobs/benchmark-embeddings.js';
 import { runEmbedRecords } from './jobs/embed-records.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
+import { runImportGovernance, runIngestGovernance } from './jobs/ingest-governance.js';
 import { runImportIndicators, runIngestIndicators } from './jobs/ingest-indicators.js';
 import {
   runImportParliament,
@@ -618,6 +619,21 @@ async function main() {
       });
       break;
     }
+    case 'ingest-governance': {
+      await runIngestGovernance({ dryRun: args.includes('--dry-run') });
+      break;
+    }
+    case 'import-governance': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-governance --file=<ruta.json> [--dry-run]');
+      }
+      await runImportGovernance({
+        filePath: fileArg,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0, Fase 1, Fase 1.5 y Fase 1.6):');
@@ -704,6 +720,12 @@ async function main() {
       );
       console.log(
         '  resolve-entities     Detecta duplicados/variantes en organizations (NIF/CIF, DIR3, UTEs) y envía alias a ai_review_queue ([--min-similarity=0.82] [--dry-run])',
+      );
+      console.log(
+        '  ingest-governance    Ingiere RSS oficiales de AIReF y CNMV (Fase 4: cuentas públicas, control y empresas estratégicas) ([--dry-run])',
+      );
+      console.log(
+        '  import-governance    Importa un dossier JSON verificado de CNMV, Tribunal de Cuentas / AIReF y resoluciones OCI (--file=... [--dry-run])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',
