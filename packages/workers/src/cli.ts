@@ -9,6 +9,12 @@ import { runEmbedRecords } from './jobs/embed-records.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
 import { runImportIndicators, runIngestIndicators } from './jobs/ingest-indicators.js';
+import {
+  runImportParliament,
+  runIngestCongress,
+  runIngestSenate,
+  runMatchParliament,
+} from './jobs/ingest-parliament.js';
 import { runIngestBoe } from './jobs/ingest-boe.js';
 import { runImportCase, runIntakeNews, runVerifyBoeAnchors } from './jobs/intake-news.js';
 import { runAnalyzeStatement } from './jobs/analyze-statement.js';
@@ -514,6 +520,56 @@ async function main() {
       });
       break;
     }
+    case 'ingest-congress': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const limitRaw = getArg('--limit=');
+      await runIngestCongress({
+        legislature: getArg('--legislature='),
+        limit: limitRaw ? Number(limitRaw) : undefined,
+        includeVotes: args.includes('--include-votes'),
+        initiativesFile: getArg('--file='),
+        votesFile: getArg('--votes-file='),
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'ingest-senate': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const limitRaw = getArg('--limit=');
+      await runIngestSenate({
+        legislature: getArg('--legislature='),
+        limit: limitRaw ? Number(limitRaw) : undefined,
+        includeVotes: args.includes('--include-votes'),
+        filePath: getArg('--file='),
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'import-parliament': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-parliament --file=<ruta.json> [--dry-run]');
+      }
+      await runImportParliament({
+        filePath: fileArg,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
+    case 'match-parliament': {
+      const getArg = (prefix: string) => args.find((a) => a.startsWith(prefix))?.slice(prefix.length).trim();
+      const minScoreRaw = getArg('--min-score=');
+      const maxRaw = getArg('--max-per-item=');
+      const chamberRaw = getArg('--chamber=');
+      await runMatchParliament({
+        legislature: getArg('--legislature='),
+        chamber: chamberRaw === 'congreso' || chamberRaw === 'senado' ? chamberRaw : undefined,
+        minScore: minScoreRaw ? Number(minScoreRaw) : undefined,
+        maxPerItem: maxRaw ? Number(maxRaw) : undefined,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0, Fase 1, Fase 1.5 y Fase 1.6):');
@@ -579,6 +635,18 @@ async function main() {
       );
       console.log(
         '  import-statements    Importa un dossier JSON de declaraciones como draft_ai verificando duplicados (--file=... [--publish] [--skip-embeddings])',
+      );
+      console.log(
+        '  ingest-congress      Ingiere iniciativas y votaciones nominales desde Datos Abiertos del Congreso ([--legislature=XV] [--limit=50] [--include-votes] [--file=...] [--votes-file=...] [--dry-run])',
+      );
+      console.log(
+        '  ingest-senate        Ingiere iniciativas, enmiendas, vetos y votaciones desde Datos Abiertos del Senado ([--legislature=XV] [--limit=30] [--include-votes] [--file=...] [--dry-run])',
+      );
+      console.log(
+        '  import-parliament    Importa un dossier JSON verificado de iniciativas y votaciones nominales (--file=... [--dry-run])',
+      );
+      console.log(
+        '  match-parliament     Cruza iniciativas y votaciones parlamentarias con compromisos 29-N y envía candidatos a ai_review_queue ([--legislature=XV] [--chamber=congreso|senado] [--min-score=0.32] [--dry-run])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',

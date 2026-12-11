@@ -588,3 +588,268 @@ export const indicatorObservations = pgTable(
     index('indicator_observations_period_idx').on(t.indicatorId, t.periodStart),
   ],
 );
+
+// --- Fase 2: Actividad parlamentaria (Congreso de los Diputados y Senado) ---
+
+export type ParliamentChamber = 'congreso' | 'senado';
+
+export type InitiativeType =
+  | 'proyecto_ley'
+  | 'proposicion_ley'
+  | 'real_decreto_ley'
+  | 'proposicion_no_de_ley'
+  | 'mocion'
+  | 'reforma_estatuto'
+  | 'reforma_constitucional'
+  | 'other';
+
+export type InitiativeStatus =
+  | 'en_tramitacion'
+  | 'aprobada'
+  | 'rechazada'
+  | 'vetada_senado'
+  | 'retirada'
+  | 'caducada'
+  | 'otra';
+
+export type SenateOutcome = 'none' | 'approved_without_amendments' | 'amended' | 'vetoed';
+
+export type ParliamentVoteKind =
+  | 'final_passage'
+  | 'convalidacion_rdl'
+  | 'toma_en_consideracion'
+  | 'enmienda_totalidad'
+  | 'enmienda_parcial'
+  | 'veto_senado'
+  | 'pnl_mocion'
+  | 'investidura'
+  | 'other';
+
+export type VoteCastValue = 'yes' | 'no' | 'abstain' | 'no_vote';
+
+export type ParliamentLinkRelationType =
+  | 'proposes'
+  | 'votes_in_favor'
+  | 'votes_against'
+  | 'abstains'
+  | 'amends'
+  | 'vetoes'
+  | 'related';
+
+export interface InitiativeAmendmentMeta {
+  number?: string;
+  author?: string;
+  groupCode?: string;
+  summary?: string;
+  status?: string;
+}
+
+export interface InitiativeTramitacionStep {
+  date?: string;
+  phase?: string;
+  description: string;
+}
+
+export interface VoteGroupSummaryEntry {
+  groupCode: string;
+  groupName?: string | null;
+  partySlug?: string | null;
+  yes: number;
+  no: number;
+  abstain: number;
+  noVote: number;
+  majorityVote: 'yes' | 'no' | 'abstain' | 'split' | 'absent';
+}
+
+// 16. Grupos parlamentarios (Congreso y Senado, por legislatura)
+export const parliamentaryGroups = pgTable(
+  'parliamentary_groups',
+  {
+    id: serial('id').primaryKey(),
+    chamber: text('chamber').notNull(), // congreso | senado
+    legislature: text('legislature').notNull(), // XV | XVI
+    code: text('code').notNull(), // GP, GS, GVOX, GR, GSUMAR, GMx, GPP, GPS...
+    name: text('name').notNull(),
+    shortName: text('short_name').notNull(),
+    partyId: integer('party_id').references(() => parties.id, { onDelete: 'set null' }),
+    memberPartySlugs: jsonb('member_party_slugs').$type<string[]>().default([]).notNull(),
+    seatCount: integer('seat_count'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('parliamentary_groups_unique_idx').on(t.chamber, t.legislature, t.code),
+    index('parliamentary_groups_party_idx').on(t.partyId),
+  ],
+);
+
+// 17. Iniciativas parlamentarias (Congreso y Senado: leyes, PNL, mociones, tramitación y enmiendas)
+export const parliamentaryInitiatives = pgTable(
+  'parliamentary_initiatives',
+  {
+    id: serial('id').primaryKey(),
+    chamber: text('chamber').notNull(), // congreso | senado
+    legislature: text('legislature').notNull(), // XV | XVI
+    expediente: text('expediente').notNull(), // Ej. 121/000001 o 621/000001
+    initiativeType: text('initiative_type').notNull().default('other'),
+    rawType: text('raw_type'),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    policyArea: text('policy_area').notNull().default('otros'),
+    authorRaw: text('author_raw'),
+    authorGroupId: integer('author_group_id').references(() => parliamentaryGroups.id, {
+      onDelete: 'set null',
+    }),
+    authorPartyId: integer('author_party_id').references(() => parties.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('en_tramitacion'),
+    rawStatus: text('raw_status'),
+    presentedAt: timestamp('presented_at', { withTimezone: true }),
+    qualifiedAt: timestamp('qualified_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    senateOutcome: text('senate_outcome'), // none | approved_without_amendments | amended | vetoed
+    amendmentsCount: integer('amendments_count').notNull().default(0),
+    amendmentsMeta: jsonb('amendments_meta')
+      .$type<InitiativeAmendmentMeta[]>()
+      .default([])
+      .notNull(),
+    tramitacionSteps: jsonb('tramitacion_steps')
+      .$type<InitiativeTramitacionStep[]>()
+      .default([])
+      .notNull(),
+    legalActId: integer('legal_act_id').references(() => legalActs.id, { onDelete: 'set null' }),
+    relatedCongresoExpediente: text('related_congreso_expediente'),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawUrl: text('raw_url'),
+    rawSha256: text('raw_sha256'),
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('parliamentary_initiatives_unique_idx').on(
+      t.chamber,
+      t.legislature,
+      t.expediente,
+    ),
+    index('parliamentary_initiatives_chamber_leg_idx').on(t.chamber, t.legislature),
+    index('parliamentary_initiatives_area_idx').on(t.policyArea),
+    index('parliamentary_initiatives_status_idx').on(t.status),
+    index('parliamentary_initiatives_presented_idx').on(t.presentedAt),
+    index('parliamentary_initiatives_author_party_idx').on(t.authorPartyId),
+    index('parliamentary_initiatives_legal_act_idx').on(t.legalActId),
+  ],
+);
+
+// 18. Votaciones del Pleno (Congreso y Senado)
+export const parliamentaryVotes = pgTable(
+  'parliamentary_votes',
+  {
+    id: serial('id').primaryKey(),
+    chamber: text('chamber').notNull(), // congreso | senado
+    legislature: text('legislature').notNull(), // XV | XVI
+    voteExternalId: text('vote_external_id').notNull(),
+    sessionNumber: integer('session_number'),
+    voteNumber: integer('vote_number'),
+    voteDate: timestamp('vote_date', { withTimezone: true }).notNull(),
+    title: text('title').notNull(),
+    subject: text('subject'),
+    voteKind: text('vote_kind').notNull().default('other'),
+    initiativeId: integer('initiative_id').references(() => parliamentaryInitiatives.id, {
+      onDelete: 'set null',
+    }),
+    expedienteRef: text('expediente_ref'),
+    policyArea: text('policy_area').notNull().default('otros'),
+    presentCount: integer('present_count').notNull().default(0),
+    yesCount: integer('yes_count').notNull().default(0),
+    noCount: integer('no_count').notNull().default(0),
+    abstainCount: integer('abstain_count').notNull().default(0),
+    noVoteCount: integer('no_vote_count').notNull().default(0),
+    passed: boolean('passed').notNull().default(false),
+    groupSummary: jsonb('group_summary').$type<VoteGroupSummaryEntry[]>().default([]).notNull(),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    embedding: vector('embedding', { dimensions: 768 }),
+    embeddingModel: text('embedding_model'),
+    rawMetadata: jsonb('raw_metadata').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('parliamentary_votes_unique_idx').on(
+      t.chamber,
+      t.legislature,
+      t.voteExternalId,
+    ),
+    index('parliamentary_votes_date_idx').on(t.voteDate),
+    index('parliamentary_votes_initiative_idx').on(t.initiativeId),
+    index('parliamentary_votes_area_idx').on(t.policyArea),
+    index('parliamentary_votes_chamber_leg_idx').on(t.chamber, t.legislature),
+  ],
+);
+
+// 19. Votos nominales individuales por parlamentario (trazabilidad completa por escaño, grupo y partido)
+export const parliamentaryVoteRecords = pgTable(
+  'parliamentary_vote_records',
+  {
+    id: serial('id').primaryKey(),
+    voteId: integer('vote_id')
+      .notNull()
+      .references(() => parliamentaryVotes.id, { onDelete: 'cascade' }),
+    legislatorName: text('legislator_name').notNull(),
+    seat: text('seat'),
+    groupCode: text('group_code').notNull(),
+    groupId: integer('group_id').references(() => parliamentaryGroups.id, {
+      onDelete: 'set null',
+    }),
+    partyId: integer('party_id').references(() => parties.id, { onDelete: 'set null' }),
+    voteCast: text('vote_cast').notNull(), // yes | no | abstain | no_vote
+    rawVote: text('raw_vote').notNull(),
+  },
+  (t) => [
+    uniqueIndex('parliamentary_vote_records_unique_idx').on(t.voteId, t.legislatorName),
+    index('parliamentary_vote_records_vote_idx').on(t.voteId),
+    index('parliamentary_vote_records_party_idx').on(t.partyId),
+    index('parliamentary_vote_records_group_idx').on(t.groupCode),
+  ],
+);
+
+// 20. Cruces entre compromisos del 29-N y actividad parlamentaria (human-in-the-loop)
+export const commitmentParliamentLinks = pgTable(
+  'commitment_parliament_links',
+  {
+    id: serial('id').primaryKey(),
+    commitmentId: integer('commitment_id')
+      .notNull()
+      .references(() => manifestoCommitments.id, { onDelete: 'cascade' }),
+    initiativeId: integer('initiative_id').references(() => parliamentaryInitiatives.id, {
+      onDelete: 'cascade',
+    }),
+    voteId: integer('vote_id').references(() => parliamentaryVotes.id, {
+      onDelete: 'cascade',
+    }),
+    partyId: integer('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'cascade' }),
+    relationType: text('relation_type').notNull().default('related'),
+    partyPosition: text('party_position'), // yes | no | abstain | split | author | unknown
+    score: numeric('score', { precision: 4, scale: 3 }).notNull(),
+    rationale: text('rationale').notNull(),
+    matchSource: text('match_source').notNull().default('hybrid'), // lexical | pgvector | hybrid | manual
+    reviewStatus: text('review_status').notNull().default('pending'), // pending | approved | rejected
+    reviewerNotes: text('reviewer_notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('commitment_parliament_commitment_idx').on(t.commitmentId),
+    index('commitment_parliament_initiative_idx').on(t.initiativeId),
+    index('commitment_parliament_vote_idx').on(t.voteId),
+    index('commitment_parliament_party_idx').on(t.partyId),
+    index('commitment_parliament_status_idx').on(t.reviewStatus),
+  ],
+);

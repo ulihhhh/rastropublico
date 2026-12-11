@@ -1,7 +1,7 @@
 # Estado actual — Rastro Público
 
-**Última actualización:** 2026-12-05  
-**Fase activa:** Fases 1.5, 1.6 y 1.7 operativas + **escrutinio 29-N consolidado con voto CERA** (PSOE 117, BNG 2; **350/350 escaños**), **9 series / 294 observaciones reales**, **62 fuentes**, **11 pestañas** y **83/83 tests**; siguiente hito: **Fase 2 Congreso y Senado** tras constitución de Cortes del 23-dic)
+**Última actualización:** 2026-12-11  
+**Fase activa:** Fase 2 (Congreso y Senado) implementada y lista para ingesta + Fases 0, 1, 1.5, 1.6 y 1.7 operativas (**22 tablas**, **16 grupos parlamentarios**, **12 pestañas** y **92/92 tests**; siguiente hito: **Fase 3 Contratación Pública PLACSP y Subvenciones BDNS**, seguido de refresco global de datos)
 
 ---
 
@@ -9,7 +9,11 @@
 
 Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos** y el **reparto de 350 escaños consolidado tras el voto CERA**; solo quedan hitos externos futuros: proclamación oficial de totales de votos en el BOE / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
 
-- `npm test` (**83 tests unitarios**: `57` en `workers` y `26` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (**92 tests unitarios**: `64` en `workers` y `28` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- **Fase 2 operativa (Actividad parlamentaria — Congreso y Senado):**
+  - Migración `0010_phase2_parliament.sql` (`parliamentary_groups`, `parliamentary_initiatives`, `parliamentary_votes`, `parliamentary_vote_records` y `commitment_parliament_links` con índices HNSW `pgvector`) y **16 grupos parlamentarios** (9 Congreso + 7 Senado) sembrados y mapeados a `parties`.
+  - Núcleo puro determinista `parliament-core.ts` (7 tests) + workers `ingest-congress`, `ingest-senate`, `import-parliament` y `match-parliament` (cruce híbrido `pgvector` + léxico hacia `ai_review_queue` con `task_type = 'parliament_match'`).
+  - Endpoints `/api/parliament/overview`, `/api/parliament/initiatives`, `/api/parliament/initiatives/:id`, `/api/parliament/votes`, `/api/parliament/votes/:id` y `/api/parliament/traceability` (2 tests en `parliament.test.ts`), soporte en `review-queue`, y pestaña web **Parlamento** (`ParliamentTab.tsx`).
 - **Fase 1.7 operativa (Indicadores Técnicos y Evolución del País — Línea base 29-N):**
   - Migración `0009_phase17_indicators.sql` (`indicator_definitions` + `indicator_observations`), **62 fuentes** registradas y **9 indicadores** sembrados.
   - Workers `ingest-indicators` (288 observaciones reales 2018–2026 desde APIs JSON abiertas de INE y Eurostat/BCE sin clave) e `import-indicators` (6 observaciones verificadas de boletines TGSS, MIVAU y RTVE en `docs/indicadores/series-boletines-29n.json`; **294 observaciones totales**).
@@ -96,5 +100,6 @@ Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **1
 
 ## 6. Siguientes hitos (hoja de ruta actualizada)
 
-1. **Fase 2 — Actividad parlamentaria (Congreso y Senado):** tras la constitución de las Cortes del 23-dic y el arranque de la XVI Legislatura en enero de 2027, ingerir iniciativas, enmiendas y votaciones nominales del Pleno vinculadas a `manifesto_commitments` y `legal_acts`.
-2. **Despliegue cloud y automatización:** elegir Neon o Supabase, desplegar en Netlify Legacy y activar el workflow gratuito de GitHub Actions (CI + cron diario `ingest-boe` + `radar-press` + `ingest-indicators` + `embed-records` + `match-boe`).
+1. **Fase 3 — Contratación pública y subvenciones (PLACSP y BDNS):** feeds ATOM/CODICE de PLACSP, API REST de BDNS (SNPSAP/IGAE), resolución de entidades sobre `organizations` e indicadores de contratación.
+2. **Actualización global de datos:** una vez completadas Fases 2 y 3, refrescar en vivo todas las fuentes (BOE, Congreso, Senado, PLACSP, BDNS, comparecencias e indicadores).
+3. **Fase 4 (Cuentas públicas, SEPI/IBEX/CNMV, TCU, OCI) y Fase 5 (TC, CIS, consolidación):** antes del despliegue final en cloud.

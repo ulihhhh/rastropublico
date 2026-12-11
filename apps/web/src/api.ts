@@ -1287,3 +1287,300 @@ export async function upsertIndicatorObservation(
   }
   return { ok: true };
 }
+
+// --- Fase 2: Actividad parlamentaria (Congreso y Senado) ---
+
+export type ParliamentChamber = 'congreso' | 'senado';
+
+export interface VoteGroupSummaryEntry {
+  groupCode: string;
+  groupName?: string | null;
+  partySlug?: string | null;
+  yes: number;
+  no: number;
+  abstain: number;
+  noVote: number;
+  majorityVote: 'yes' | 'no' | 'abstain' | 'split' | 'absent';
+}
+
+export interface ParliamentOverviewResponse {
+  totals: {
+    initiatives: number;
+    congresoInitiatives: number;
+    senadoInitiatives: number;
+    votes: number;
+    passedVotes: number;
+    nominalRecords: number;
+    approvedLinks: number;
+    pendingLinks: number;
+  };
+  initiativesByStatus: Array<{ chamber: string; status: string; count: number }>;
+  groups: Array<{
+    id: number;
+    chamber: string;
+    legislature: string;
+    code: string;
+    name: string;
+    shortName: string;
+    seatCount: number | null;
+    memberPartySlugs: string[];
+    partySlug: string | null;
+    partyShortName: string | null;
+    partyColorHex: string | null;
+  }>;
+  partyVoteStats: Array<{
+    partySlug: string;
+    votesParticipated: number;
+    votedYes: number;
+    votedNo: number;
+    abstained: number;
+    splitVotes: number;
+    cohesionPct: number;
+  }>;
+}
+
+export interface ParliamentInitiativeRow {
+  id: number;
+  chamber: ParliamentChamber;
+  legislature: string;
+  expediente: string;
+  initiativeType: string;
+  rawType: string | null;
+  title: string;
+  summary: string | null;
+  policyArea: string;
+  authorRaw: string | null;
+  status: string;
+  rawStatus: string | null;
+  presentedAt: string | null;
+  senateOutcome: string | null;
+  amendmentsCount: number;
+  relatedCongresoExpediente: string | null;
+  sourceUrl: string;
+  authorPartySlug: string | null;
+  authorPartyShortName: string | null;
+  authorPartyColorHex: string | null;
+  boeId: string | null;
+  boeTitle: string | null;
+}
+
+export interface ParliamentInitiativeDetailResponse {
+  initiative: ParliamentInitiativeRow & {
+    qualifiedAt: string | null;
+    closedAt: string | null;
+    amendmentsMeta: Array<{
+      number?: string;
+      author?: string;
+      groupCode?: string;
+      summary?: string;
+      status?: string;
+    }>;
+    tramitacionSteps: Array<{ date?: string; phase?: string; description: string }>;
+    rawUrl: string | null;
+    rawSha256: string | null;
+    boeSourceUrl: string | null;
+  };
+  votes: Array<{
+    id: number;
+    chamber: ParliamentChamber;
+    voteExternalId: string;
+    voteDate: string;
+    title: string;
+    voteKind: string;
+    yesCount: number;
+    noCount: number;
+    abstainCount: number;
+    passed: boolean;
+    groupSummary: VoteGroupSummaryEntry[];
+    sourceUrl: string;
+  }>;
+  commitmentLinks: Array<{
+    id: number;
+    relationType: string;
+    partyPosition: string | null;
+    score: string;
+    rationale: string;
+    reviewStatus: string;
+    commitmentId: number;
+    commitmentCode: string;
+    commitmentSummary: string;
+    partySlug: string;
+    partyShortName: string;
+    partyColorHex: string;
+  }>;
+}
+
+export interface ParliamentVoteRow {
+  id: number;
+  chamber: ParliamentChamber;
+  legislature: string;
+  voteExternalId: string;
+  sessionNumber: number | null;
+  voteNumber: number | null;
+  voteDate: string;
+  title: string;
+  subject: string | null;
+  voteKind: string;
+  initiativeId: number | null;
+  expedienteRef: string | null;
+  policyArea: string;
+  presentCount: number;
+  yesCount: number;
+  noCount: number;
+  abstainCount: number;
+  noVoteCount: number;
+  passed: boolean;
+  groupSummary: VoteGroupSummaryEntry[];
+  sourceUrl: string;
+}
+
+export interface ParliamentVoteDetailResponse {
+  vote: ParliamentVoteRow & { rawSha256: string | null };
+  records: Array<{
+    id: number;
+    legislatorName: string;
+    seat: string | null;
+    groupCode: string;
+    voteCast: 'yes' | 'no' | 'abstain' | 'no_vote';
+    rawVote: string;
+    partySlug: string | null;
+    partyShortName: string | null;
+    partyColorHex: string | null;
+  }>;
+  commitmentLinks: Array<{
+    id: number;
+    relationType: string;
+    partyPosition: string | null;
+    score: string;
+    rationale: string;
+    reviewStatus: string;
+    commitmentId: number;
+    commitmentCode: string;
+    commitmentSummary: string;
+    partySlug: string;
+    partyShortName: string;
+    partyColorHex: string;
+  }>;
+}
+
+export interface ParliamentTraceabilityRow {
+  id: number;
+  relationType: string;
+  partyPosition: string | null;
+  score: string;
+  rationale: string;
+  matchSource: string;
+  reviewStatus: string;
+  createdAt: string;
+  commitmentId: number;
+  commitmentCode: string;
+  commitmentArea: string;
+  commitmentSummary: string;
+  partySlug: string;
+  partyShortName: string;
+  partyColorHex: string;
+  initiativeId: number | null;
+  initiativeChamber: string | null;
+  initiativeExpediente: string | null;
+  initiativeTitle: string | null;
+  initiativeStatus: string | null;
+  initiativeSourceUrl: string | null;
+  voteId: number | null;
+  voteChamber: string | null;
+  voteDate: string | null;
+  voteTitle: string | null;
+  votePassed: boolean | null;
+  voteSourceUrl: string | null;
+}
+
+export async function fetchParliamentOverview(params?: {
+  chamber?: string;
+  legislature?: string;
+}): Promise<ParliamentOverviewResponse> {
+  const qs = new URLSearchParams();
+  if (params?.chamber && params.chamber !== 'all') qs.set('chamber', params.chamber);
+  if (params?.legislature && params.legislature !== 'all') qs.set('legislature', params.legislature);
+  const res = await fetch(`/api/parliament/overview${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar resumen parlamentario (${res.status})`);
+  return (await res.json()) as ParliamentOverviewResponse;
+}
+
+export async function fetchParliamentInitiatives(filters: {
+  chamber?: string;
+  legislature?: string;
+  status?: string;
+  type?: string;
+  policyArea?: string;
+  party?: string;
+  q?: string;
+  limit?: number;
+} = {}): Promise<{ data: ParliamentInitiativeRow[]; pagination: { total: number; limit: number; offset: number } }> {
+  const qs = new URLSearchParams();
+  if (filters.chamber && filters.chamber !== 'all') qs.set('chamber', filters.chamber);
+  if (filters.legislature && filters.legislature !== 'all') qs.set('legislature', filters.legislature);
+  if (filters.status && filters.status !== 'all') qs.set('status', filters.status);
+  if (filters.type && filters.type !== 'all') qs.set('type', filters.type);
+  if (filters.policyArea && filters.policyArea !== 'all') qs.set('policyArea', filters.policyArea);
+  if (filters.party && filters.party !== 'all') qs.set('party', filters.party);
+  if (filters.q?.trim()) qs.set('q', filters.q.trim());
+  if (filters.limit) qs.set('limit', String(filters.limit));
+  const res = await fetch(`/api/parliament/initiatives${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar iniciativas (${res.status})`);
+  return (await res.json()) as {
+    data: ParliamentInitiativeRow[];
+    pagination: { total: number; limit: number; offset: number };
+  };
+}
+
+export async function fetchParliamentInitiativeDetail(
+  id: number,
+): Promise<ParliamentInitiativeDetailResponse> {
+  const res = await fetch(`/api/parliament/initiatives/${id}`);
+  if (!res.ok) throw new Error(`Error al cargar iniciativa #${id} (${res.status})`);
+  return (await res.json()) as ParliamentInitiativeDetailResponse;
+}
+
+export async function fetchParliamentVotes(filters: {
+  chamber?: string;
+  legislature?: string;
+  voteKind?: string;
+  policyArea?: string;
+  q?: string;
+  limit?: number;
+} = {}): Promise<{ data: ParliamentVoteRow[]; pagination: { total: number; limit: number; offset: number } }> {
+  const qs = new URLSearchParams();
+  if (filters.chamber && filters.chamber !== 'all') qs.set('chamber', filters.chamber);
+  if (filters.legislature && filters.legislature !== 'all') qs.set('legislature', filters.legislature);
+  if (filters.voteKind && filters.voteKind !== 'all') qs.set('voteKind', filters.voteKind);
+  if (filters.policyArea && filters.policyArea !== 'all') qs.set('policyArea', filters.policyArea);
+  if (filters.q?.trim()) qs.set('q', filters.q.trim());
+  if (filters.limit) qs.set('limit', String(filters.limit));
+  const res = await fetch(`/api/parliament/votes${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar votaciones (${res.status})`);
+  return (await res.json()) as {
+    data: ParliamentVoteRow[];
+    pagination: { total: number; limit: number; offset: number };
+  };
+}
+
+export async function fetchParliamentVoteDetail(
+  id: number,
+  group?: string,
+): Promise<ParliamentVoteDetailResponse> {
+  const qs = group && group !== 'all' ? `?group=${encodeURIComponent(group)}` : '';
+  const res = await fetch(`/api/parliament/votes/${id}${qs}`);
+  if (!res.ok) throw new Error(`Error al cargar votación #${id} (${res.status})`);
+  return (await res.json()) as ParliamentVoteDetailResponse;
+}
+
+export async function fetchParliamentTraceability(params?: {
+  party?: string;
+  includePending?: boolean;
+}): Promise<{ data: ParliamentTraceabilityRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.party && params.party !== 'all') qs.set('party', params.party);
+  if (params?.includePending) qs.set('includePending', 'true');
+  const res = await fetch(`/api/parliament/traceability${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar trazabilidad parlamentaria (${res.status})`);
+  return (await res.json()) as { data: ParliamentTraceabilityRow[] };
+}

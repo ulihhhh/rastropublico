@@ -4,6 +4,7 @@ import {
   caseEvents,
   caseLinks,
   commitmentLegalMatches,
+  commitmentParliamentLinks,
   db,
   defaultScoreForImportance,
   governmentTerms,
@@ -14,6 +15,10 @@ import {
   manifestoCommitments,
   manifestoDocuments,
   organizations,
+  parliamentaryGroups,
+  parliamentaryInitiatives,
+  parliamentaryVoteRecords,
+  parliamentaryVotes,
   parties,
   publicStatements,
   resolveGovernmentTermForDate,
@@ -44,6 +49,11 @@ import {
   summarizeIndicatorSeries,
   validateObservationUpsertBody,
 } from './indicators.js';
+import {
+  PARLIAMENT_RELATION_TYPES,
+  parseParliamentFilters,
+  summarizePartyVotes,
+} from './parliament.js';
 
 export type ReviewDecisionAction = 'approve' | 'edit' | 'reject';
 
@@ -66,7 +76,13 @@ export interface EditedCommitmentPayload {
     | 'softens'
     | 'contradicts_rhetoric'
     | 'clarifies'
-    | 'contextual';
+    | 'contextual'
+    | 'proposes'
+    | 'votes_in_favor'
+    | 'votes_against'
+    | 'abstains'
+    | 'amends'
+    | 'vetoes';
   title?: string;
   verificationTier?: CaseEventVerificationTier;
 }
@@ -185,11 +201,15 @@ export function validateReviewDecisionBody(
     }
     if (typeof ep.relationType === 'string') {
       const rel = ep.relationType.trim();
-      if (!VALID_BOE_RELATION_TYPES.has(rel) && !STATEMENT_RELATION_TYPES.has(rel)) {
+      if (
+        !VALID_BOE_RELATION_TYPES.has(rel) &&
+        !STATEMENT_RELATION_TYPES.has(rel) &&
+        !PARLIAMENT_RELATION_TYPES.has(rel as never)
+      ) {
         return {
           ok: false,
           error:
-            'relationType debe ser enacts, advances, partial, contradicts, related (BOE) o reaffirms, softens, contradicts_rhetoric, clarifies, contextual (declaraciones)',
+            'relationType no reconocido para BOE, declaraciones o actividad parlamentaria',
         };
       }
       editedPayload.relationType = rel as EditedCommitmentPayload['relationType'];
@@ -1992,6 +2012,32 @@ export function createApp() {
         }
       }
 
+      if (existing.targetTable === 'commitment_parliament_links' && existing.targetId) {
+        const [linkRow] = await tx
+          .select()
+          .from(commitmentParliamentLinks)
+          .where(eq(commitmentParliamentLinks.id, existing.targetId))
+          .limit(1);
+
+        if (linkRow) {
+          const linkStatus = action === 'reject' ? 'rejected' : 'approved';
+          const finalRelation =
+            editedPayload?.relationType &&
+            PARLIAMENT_RELATION_TYPES.has(editedPayload.relationType as never)
+              ? editedPayload.relationType
+              : linkRow.relationType;
+          await tx
+            .update(commitmentParliamentLinks)
+            .set({
+              reviewStatus: linkStatus,
+              relationType: finalRelation,
+              reviewerNotes: reviewerNotes ?? linkRow.reviewerNotes,
+              reviewedAt: new Date(),
+            })
+            .where(eq(commitmentParliamentLinks.id, linkRow.id));
+        }
+      }
+
       const mergedPayload = editedPayload
         ? {
             ...existing.proposedPayload,
@@ -3276,6 +3322,545 @@ export function createApp() {
       },
       201,
     );
+  });
+
+  // --- Fase 2: Actividad parlamentaria (Congreso de los Diputados y Senado) ---
+
+  app.get('/api/parliament/overview', async (c) => {
+    const chamberRaw = c.req.query('chamber')?.trim().toLowerCase();
+    const chamber = chamberRaw === 'congreso' || chamberRaw === 'senado' ? chamberRaw : undefined;
+    const legislature = c.req.query('legislature')?.trim().toUpperCase() || undefined;
+
+    const initConds: SQL[] = [];
+    const voteConds: SQL[] = [];
+    const groupConds: SQL[] = [];
+    if (chamber) {
+      initConds.push(eq(parliamentaryInitiatives.chamber, chamber));
+      voteConds.push(eq(parliamentaryVotes.chamber, chamber));
+      groupConds.push(eq(parliamentaryGroups.chamber, chamber));
+    }
+    if (legislature) {
+      initConds.push(eq(parliamentaryInitiatives.legislature, legislature));
+      voteConds.push(eq(parliamentaryVotes.legislature, legislature));
+      groupConds.push(eq(parliamentaryGroups.legislature, legislature));
+    }
+
+    const [initCounts, voteCounts, nominalCounts, linkCounts, groups, allVotesForStats] =
+      await Promise.all([
+        db
+          .select({
+            chamber: parliamentaryInitiatives.chamber,
+            status: parliamentaryInitiatives.status,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(parliamentaryInitiatives)
+          .where(initConds.length > 0 ? and(...initConds) : undefined)
+          .groupBy(parliamentaryInitiatives.chamber, parliamentaryInitiatives.status),
+        db
+          .select({
+            chamber: parliamentaryVotes.chamber,
+            passed: parliamentaryVotes.passed,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(parliamentaryVotes)
+          .where(voteConds.length > 0 ? and(...voteConds) : undefined)
+          .groupBy(parliamentaryVotes.chamber, parliamentaryVotes.passed),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(parliamentaryVoteRecords),
+        db
+          .select({
+            reviewStatus: commitmentParliamentLinks.reviewStatus,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(commitmentParliamentLinks)
+          .groupBy(commitmentParliamentLinks.reviewStatus),
+        db
+          .select({
+            id: parliamentaryGroups.id,
+            chamber: parliamentaryGroups.chamber,
+            legislature: parliamentaryGroups.legislature,
+            code: parliamentaryGroups.code,
+            name: parliamentaryGroups.name,
+            shortName: parliamentaryGroups.shortName,
+            seatCount: parliamentaryGroups.seatCount,
+            memberPartySlugs: parliamentaryGroups.memberPartySlugs,
+            partySlug: parties.slug,
+            partyShortName: parties.shortName,
+            partyColorHex: parties.colorHex,
+          })
+          .from(parliamentaryGroups)
+          .leftJoin(parties, eq(parliamentaryGroups.partyId, parties.id))
+          .where(groupConds.length > 0 ? and(...groupConds) : undefined)
+          .orderBy(asc(parliamentaryGroups.chamber), desc(parliamentaryGroups.seatCount)),
+        db
+          .select({ groupSummary: parliamentaryVotes.groupSummary })
+          .from(parliamentaryVotes)
+          .where(voteConds.length > 0 ? and(...voteConds) : undefined),
+      ]);
+
+    const totalInitiatives = initCounts.reduce((acc, r) => acc + r.count, 0);
+    const congresoInitiatives = initCounts
+      .filter((r) => r.chamber === 'congreso')
+      .reduce((acc, r) => acc + r.count, 0);
+    const senadoInitiatives = initCounts
+      .filter((r) => r.chamber === 'senado')
+      .reduce((acc, r) => acc + r.count, 0);
+    const totalVotes = voteCounts.reduce((acc, r) => acc + r.count, 0);
+    const passedVotes = voteCounts
+      .filter((r) => r.passed)
+      .reduce((acc, r) => acc + r.count, 0);
+    const approvedLinks =
+      linkCounts.find((r) => r.reviewStatus === 'approved')?.count ?? 0;
+    const pendingLinks =
+      linkCounts.find((r) => r.reviewStatus === 'pending')?.count ?? 0;
+
+    return c.json({
+      totals: {
+        initiatives: totalInitiatives,
+        congresoInitiatives,
+        senadoInitiatives,
+        votes: totalVotes,
+        passedVotes,
+        nominalRecords: nominalCounts[0]?.count ?? 0,
+        approvedLinks,
+        pendingLinks,
+      },
+      initiativesByStatus: initCounts,
+      groups,
+      partyVoteStats: summarizePartyVotes(allVotesForStats),
+    });
+  });
+
+  app.get('/api/parliament/initiatives', async (c) => {
+    const filters = parseParliamentFilters({
+      chamber: c.req.query('chamber'),
+      legislature: c.req.query('legislature'),
+      policyArea: c.req.query('policyArea'),
+      status: c.req.query('status'),
+      type: c.req.query('type'),
+      senateOutcome: c.req.query('senateOutcome'),
+      party: c.req.query('party'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (filters.chamber) conds.push(eq(parliamentaryInitiatives.chamber, filters.chamber));
+    if (filters.legislature) conds.push(eq(parliamentaryInitiatives.legislature, filters.legislature));
+    if (filters.policyArea) conds.push(eq(parliamentaryInitiatives.policyArea, filters.policyArea));
+    if (filters.status) conds.push(eq(parliamentaryInitiatives.status, filters.status));
+    if (filters.initiativeType) {
+      conds.push(eq(parliamentaryInitiatives.initiativeType, filters.initiativeType));
+    }
+    if (filters.senateOutcome) {
+      conds.push(eq(parliamentaryInitiatives.senateOutcome, filters.senateOutcome));
+    }
+    if (filters.partySlug) {
+      const [p] = await db
+        .select({ id: parties.id })
+        .from(parties)
+        .where(eq(parties.slug, filters.partySlug))
+        .limit(1);
+      if (p) conds.push(eq(parliamentaryInitiatives.authorPartyId, p.id));
+    }
+    if (filters.q) {
+      const pattern = `%${filters.q}%`;
+      conds.push(
+        or(
+          ilike(parliamentaryInitiatives.title, pattern),
+          ilike(parliamentaryInitiatives.expediente, pattern),
+          ilike(parliamentaryInitiatives.authorRaw, pattern),
+        )!,
+      );
+    }
+
+    const whereClause = conds.length > 0 ? and(...conds) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select({
+          id: parliamentaryInitiatives.id,
+          chamber: parliamentaryInitiatives.chamber,
+          legislature: parliamentaryInitiatives.legislature,
+          expediente: parliamentaryInitiatives.expediente,
+          initiativeType: parliamentaryInitiatives.initiativeType,
+          rawType: parliamentaryInitiatives.rawType,
+          title: parliamentaryInitiatives.title,
+          summary: parliamentaryInitiatives.summary,
+          policyArea: parliamentaryInitiatives.policyArea,
+          authorRaw: parliamentaryInitiatives.authorRaw,
+          status: parliamentaryInitiatives.status,
+          rawStatus: parliamentaryInitiatives.rawStatus,
+          presentedAt: parliamentaryInitiatives.presentedAt,
+          senateOutcome: parliamentaryInitiatives.senateOutcome,
+          amendmentsCount: parliamentaryInitiatives.amendmentsCount,
+          relatedCongresoExpediente: parliamentaryInitiatives.relatedCongresoExpediente,
+          sourceUrl: parliamentaryInitiatives.sourceUrl,
+          authorPartySlug: parties.slug,
+          authorPartyShortName: parties.shortName,
+          authorPartyColorHex: parties.colorHex,
+          boeId: legalActs.boeId,
+          boeTitle: legalActs.title,
+        })
+        .from(parliamentaryInitiatives)
+        .leftJoin(parties, eq(parliamentaryInitiatives.authorPartyId, parties.id))
+        .leftJoin(legalActs, eq(parliamentaryInitiatives.legalActId, legalActs.id))
+        .where(whereClause)
+        .orderBy(desc(parliamentaryInitiatives.presentedAt), desc(parliamentaryInitiatives.id))
+        .limit(filters.limit)
+        .offset(filters.offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(parliamentaryInitiatives)
+        .where(whereClause),
+    ]);
+
+    return c.json({
+      data: rows,
+      pagination: {
+        total: countRows[0]?.total ?? 0,
+        limit: filters.limit,
+        offset: filters.offset,
+      },
+    });
+  });
+
+  app.get('/api/parliament/initiatives/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json({ ok: false, error: 'ID de iniciativa inválido' }, 400);
+    }
+
+    const [initiative] = await db
+      .select({
+        id: parliamentaryInitiatives.id,
+        chamber: parliamentaryInitiatives.chamber,
+        legislature: parliamentaryInitiatives.legislature,
+        expediente: parliamentaryInitiatives.expediente,
+        initiativeType: parliamentaryInitiatives.initiativeType,
+        rawType: parliamentaryInitiatives.rawType,
+        title: parliamentaryInitiatives.title,
+        summary: parliamentaryInitiatives.summary,
+        policyArea: parliamentaryInitiatives.policyArea,
+        authorRaw: parliamentaryInitiatives.authorRaw,
+        status: parliamentaryInitiatives.status,
+        rawStatus: parliamentaryInitiatives.rawStatus,
+        presentedAt: parliamentaryInitiatives.presentedAt,
+        qualifiedAt: parliamentaryInitiatives.qualifiedAt,
+        closedAt: parliamentaryInitiatives.closedAt,
+        senateOutcome: parliamentaryInitiatives.senateOutcome,
+        amendmentsCount: parliamentaryInitiatives.amendmentsCount,
+        amendmentsMeta: parliamentaryInitiatives.amendmentsMeta,
+        tramitacionSteps: parliamentaryInitiatives.tramitacionSteps,
+        relatedCongresoExpediente: parliamentaryInitiatives.relatedCongresoExpediente,
+        sourceUrl: parliamentaryInitiatives.sourceUrl,
+        rawUrl: parliamentaryInitiatives.rawUrl,
+        rawSha256: parliamentaryInitiatives.rawSha256,
+        authorPartySlug: parties.slug,
+        authorPartyShortName: parties.shortName,
+        authorPartyColorHex: parties.colorHex,
+        boeId: legalActs.boeId,
+        boeTitle: legalActs.title,
+        boeSourceUrl: legalActs.sourceUrl,
+      })
+      .from(parliamentaryInitiatives)
+      .leftJoin(parties, eq(parliamentaryInitiatives.authorPartyId, parties.id))
+      .leftJoin(legalActs, eq(parliamentaryInitiatives.legalActId, legalActs.id))
+      .where(eq(parliamentaryInitiatives.id, id))
+      .limit(1);
+
+    if (!initiative) {
+      return c.json({ ok: false, error: 'Iniciativa no encontrada' }, 404);
+    }
+
+    const [votes, links] = await Promise.all([
+      db
+        .select({
+          id: parliamentaryVotes.id,
+          chamber: parliamentaryVotes.chamber,
+          voteExternalId: parliamentaryVotes.voteExternalId,
+          voteDate: parliamentaryVotes.voteDate,
+          title: parliamentaryVotes.title,
+          voteKind: parliamentaryVotes.voteKind,
+          yesCount: parliamentaryVotes.yesCount,
+          noCount: parliamentaryVotes.noCount,
+          abstainCount: parliamentaryVotes.abstainCount,
+          passed: parliamentaryVotes.passed,
+          groupSummary: parliamentaryVotes.groupSummary,
+          sourceUrl: parliamentaryVotes.sourceUrl,
+        })
+        .from(parliamentaryVotes)
+        .where(eq(parliamentaryVotes.initiativeId, id))
+        .orderBy(desc(parliamentaryVotes.voteDate)),
+      db
+        .select({
+          id: commitmentParliamentLinks.id,
+          relationType: commitmentParliamentLinks.relationType,
+          partyPosition: commitmentParliamentLinks.partyPosition,
+          score: commitmentParliamentLinks.score,
+          rationale: commitmentParliamentLinks.rationale,
+          reviewStatus: commitmentParliamentLinks.reviewStatus,
+          commitmentId: manifestoCommitments.id,
+          commitmentCode: manifestoCommitments.code,
+          commitmentSummary: manifestoCommitments.summary,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColorHex: parties.colorHex,
+        })
+        .from(commitmentParliamentLinks)
+        .innerJoin(
+          manifestoCommitments,
+          eq(commitmentParliamentLinks.commitmentId, manifestoCommitments.id),
+        )
+        .innerJoin(parties, eq(commitmentParliamentLinks.partyId, parties.id))
+        .where(eq(commitmentParliamentLinks.initiativeId, id))
+        .orderBy(desc(commitmentParliamentLinks.score)),
+    ]);
+
+    return c.json({ initiative, votes, commitmentLinks: links });
+  });
+
+  app.get('/api/parliament/votes', async (c) => {
+    const filters = parseParliamentFilters({
+      chamber: c.req.query('chamber'),
+      legislature: c.req.query('legislature'),
+      policyArea: c.req.query('policyArea'),
+      voteKind: c.req.query('voteKind'),
+      party: c.req.query('party'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+    const passedParam = c.req.query('passed');
+
+    const conds: SQL[] = [];
+    if (filters.chamber) conds.push(eq(parliamentaryVotes.chamber, filters.chamber));
+    if (filters.legislature) conds.push(eq(parliamentaryVotes.legislature, filters.legislature));
+    if (filters.policyArea) conds.push(eq(parliamentaryVotes.policyArea, filters.policyArea));
+    if (filters.voteKind) conds.push(eq(parliamentaryVotes.voteKind, filters.voteKind));
+    if (passedParam === 'true') conds.push(eq(parliamentaryVotes.passed, true));
+    if (passedParam === 'false') conds.push(eq(parliamentaryVotes.passed, false));
+    if (filters.q) {
+      const pattern = `%${filters.q}%`;
+      conds.push(
+        or(
+          ilike(parliamentaryVotes.title, pattern),
+          ilike(parliamentaryVotes.subject, pattern),
+          ilike(parliamentaryVotes.expedienteRef, pattern),
+        )!,
+      );
+    }
+
+    const whereClause = conds.length > 0 ? and(...conds) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select({
+          id: parliamentaryVotes.id,
+          chamber: parliamentaryVotes.chamber,
+          legislature: parliamentaryVotes.legislature,
+          voteExternalId: parliamentaryVotes.voteExternalId,
+          sessionNumber: parliamentaryVotes.sessionNumber,
+          voteNumber: parliamentaryVotes.voteNumber,
+          voteDate: parliamentaryVotes.voteDate,
+          title: parliamentaryVotes.title,
+          subject: parliamentaryVotes.subject,
+          voteKind: parliamentaryVotes.voteKind,
+          initiativeId: parliamentaryVotes.initiativeId,
+          expedienteRef: parliamentaryVotes.expedienteRef,
+          policyArea: parliamentaryVotes.policyArea,
+          presentCount: parliamentaryVotes.presentCount,
+          yesCount: parliamentaryVotes.yesCount,
+          noCount: parliamentaryVotes.noCount,
+          abstainCount: parliamentaryVotes.abstainCount,
+          noVoteCount: parliamentaryVotes.noVoteCount,
+          passed: parliamentaryVotes.passed,
+          groupSummary: parliamentaryVotes.groupSummary,
+          sourceUrl: parliamentaryVotes.sourceUrl,
+        })
+        .from(parliamentaryVotes)
+        .where(whereClause)
+        .orderBy(desc(parliamentaryVotes.voteDate), desc(parliamentaryVotes.id))
+        .limit(filters.limit)
+        .offset(filters.offset),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(parliamentaryVotes)
+        .where(whereClause),
+    ]);
+
+    return c.json({
+      data: rows,
+      pagination: {
+        total: countRows[0]?.total ?? 0,
+        limit: filters.limit,
+        offset: filters.offset,
+      },
+    });
+  });
+
+  app.get('/api/parliament/votes/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json({ ok: false, error: 'ID de votación inválido' }, 400);
+    }
+    const groupFilter = c.req.query('group')?.trim();
+
+    const [vote] = await db
+      .select({
+        id: parliamentaryVotes.id,
+        chamber: parliamentaryVotes.chamber,
+        legislature: parliamentaryVotes.legislature,
+        voteExternalId: parliamentaryVotes.voteExternalId,
+        sessionNumber: parliamentaryVotes.sessionNumber,
+        voteNumber: parliamentaryVotes.voteNumber,
+        voteDate: parliamentaryVotes.voteDate,
+        title: parliamentaryVotes.title,
+        subject: parliamentaryVotes.subject,
+        voteKind: parliamentaryVotes.voteKind,
+        initiativeId: parliamentaryVotes.initiativeId,
+        expedienteRef: parliamentaryVotes.expedienteRef,
+        policyArea: parliamentaryVotes.policyArea,
+        presentCount: parliamentaryVotes.presentCount,
+        yesCount: parliamentaryVotes.yesCount,
+        noCount: parliamentaryVotes.noCount,
+        abstainCount: parliamentaryVotes.abstainCount,
+        noVoteCount: parliamentaryVotes.noVoteCount,
+        passed: parliamentaryVotes.passed,
+        groupSummary: parliamentaryVotes.groupSummary,
+        sourceUrl: parliamentaryVotes.sourceUrl,
+        rawSha256: parliamentaryVotes.rawSha256,
+      })
+      .from(parliamentaryVotes)
+      .where(eq(parliamentaryVotes.id, id))
+      .limit(1);
+
+    if (!vote) {
+      return c.json({ ok: false, error: 'Votación no encontrada' }, 404);
+    }
+
+    const recConds: SQL[] = [eq(parliamentaryVoteRecords.voteId, id)];
+    if (groupFilter && groupFilter !== 'all') {
+      recConds.push(eq(parliamentaryVoteRecords.groupCode, groupFilter));
+    }
+
+    const [records, links] = await Promise.all([
+      db
+        .select({
+          id: parliamentaryVoteRecords.id,
+          legislatorName: parliamentaryVoteRecords.legislatorName,
+          seat: parliamentaryVoteRecords.seat,
+          groupCode: parliamentaryVoteRecords.groupCode,
+          voteCast: parliamentaryVoteRecords.voteCast,
+          rawVote: parliamentaryVoteRecords.rawVote,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColorHex: parties.colorHex,
+        })
+        .from(parliamentaryVoteRecords)
+        .leftJoin(parties, eq(parliamentaryVoteRecords.partyId, parties.id))
+        .where(and(...recConds))
+        .orderBy(asc(parliamentaryVoteRecords.groupCode), asc(parliamentaryVoteRecords.legislatorName)),
+      db
+        .select({
+          id: commitmentParliamentLinks.id,
+          relationType: commitmentParliamentLinks.relationType,
+          partyPosition: commitmentParliamentLinks.partyPosition,
+          score: commitmentParliamentLinks.score,
+          rationale: commitmentParliamentLinks.rationale,
+          reviewStatus: commitmentParliamentLinks.reviewStatus,
+          commitmentId: manifestoCommitments.id,
+          commitmentCode: manifestoCommitments.code,
+          commitmentSummary: manifestoCommitments.summary,
+          partySlug: parties.slug,
+          partyShortName: parties.shortName,
+          partyColorHex: parties.colorHex,
+        })
+        .from(commitmentParliamentLinks)
+        .innerJoin(
+          manifestoCommitments,
+          eq(commitmentParliamentLinks.commitmentId, manifestoCommitments.id),
+        )
+        .innerJoin(parties, eq(commitmentParliamentLinks.partyId, parties.id))
+        .where(eq(commitmentParliamentLinks.voteId, id))
+        .orderBy(desc(commitmentParliamentLinks.score)),
+    ]);
+
+    return c.json({ vote, records, commitmentLinks: links });
+  });
+
+  app.get('/api/parliament/traceability', async (c) => {
+    const partySlug = c.req.query('party')?.trim();
+    const commitmentIdRaw = c.req.query('commitmentId');
+    const includePending = c.req.query('includePending') === 'true';
+
+    const conds: SQL[] = [];
+    if (!includePending) {
+      conds.push(eq(commitmentParliamentLinks.reviewStatus, 'approved'));
+    }
+    if (partySlug && partySlug !== 'all') {
+      const [p] = await db
+        .select({ id: parties.id })
+        .from(parties)
+        .where(eq(parties.slug, partySlug))
+        .limit(1);
+      if (p) conds.push(eq(commitmentParliamentLinks.partyId, p.id));
+    }
+    if (commitmentIdRaw) {
+      const cid = Number(commitmentIdRaw);
+      if (Number.isInteger(cid) && cid > 0) {
+        conds.push(eq(commitmentParliamentLinks.commitmentId, cid));
+      }
+    }
+
+    const rows = await db
+      .select({
+        id: commitmentParliamentLinks.id,
+        relationType: commitmentParliamentLinks.relationType,
+        partyPosition: commitmentParliamentLinks.partyPosition,
+        score: commitmentParliamentLinks.score,
+        rationale: commitmentParliamentLinks.rationale,
+        matchSource: commitmentParliamentLinks.matchSource,
+        reviewStatus: commitmentParliamentLinks.reviewStatus,
+        createdAt: commitmentParliamentLinks.createdAt,
+        commitmentId: manifestoCommitments.id,
+        commitmentCode: manifestoCommitments.code,
+        commitmentArea: manifestoCommitments.policyArea,
+        commitmentSummary: manifestoCommitments.summary,
+        partySlug: parties.slug,
+        partyShortName: parties.shortName,
+        partyColorHex: parties.colorHex,
+        initiativeId: parliamentaryInitiatives.id,
+        initiativeChamber: parliamentaryInitiatives.chamber,
+        initiativeExpediente: parliamentaryInitiatives.expediente,
+        initiativeTitle: parliamentaryInitiatives.title,
+        initiativeStatus: parliamentaryInitiatives.status,
+        initiativeSourceUrl: parliamentaryInitiatives.sourceUrl,
+        voteId: parliamentaryVotes.id,
+        voteChamber: parliamentaryVotes.chamber,
+        voteDate: parliamentaryVotes.voteDate,
+        voteTitle: parliamentaryVotes.title,
+        votePassed: parliamentaryVotes.passed,
+        voteSourceUrl: parliamentaryVotes.sourceUrl,
+      })
+      .from(commitmentParliamentLinks)
+      .innerJoin(
+        manifestoCommitments,
+        eq(commitmentParliamentLinks.commitmentId, manifestoCommitments.id),
+      )
+      .innerJoin(parties, eq(commitmentParliamentLinks.partyId, parties.id))
+      .leftJoin(
+        parliamentaryInitiatives,
+        eq(commitmentParliamentLinks.initiativeId, parliamentaryInitiatives.id),
+      )
+      .leftJoin(parliamentaryVotes, eq(commitmentParliamentLinks.voteId, parliamentaryVotes.id))
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(commitmentParliamentLinks.score), desc(commitmentParliamentLinks.id))
+      .limit(100);
+
+    return c.json({ data: rows });
   });
 
   return app;

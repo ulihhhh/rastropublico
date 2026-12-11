@@ -64,6 +64,10 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- dedup-statements [--dry-run]` — corrige atribución de oradores y agrupa duplicados temáticos en `additional_sources` priorizando fuentes más fiables
 - `npm run worker -- ingest-indicators [--since=2018] [--slug=...] [--dry-run]` — ingiere series oficiales gratuitas (INE EPA/IPC, Eurostat/INE PIB, déficit, presión fiscal y prima de riesgo ES–DE)
 - `npm run worker -- import-indicators --file=docs/indicadores/series-boletines-29n.json` — importa observaciones verificadas desde JSON (TGSS, MIVAU, audiencias RTVE)
+- `npm run worker -- ingest-congress [--legislature=XV] [--limit=50] [--include-votes] [--file=...] [--votes-file=...] [--dry-run]` — ingiere iniciativas y votaciones nominales desde Datos Abiertos del Congreso
+- `npm run worker -- ingest-senate [--legislature=XV] [--limit=30] [--include-votes] [--file=...] [--dry-run]` — ingiere iniciativas, tramitación, enmiendas, vetos y votaciones desde Datos Abiertos del Senado
+- `npm run worker -- import-parliament --file=<dossier.json> [--dry-run]` — importa un dossier JSON verificado de iniciativas y votaciones nominales
+- `npm run worker -- match-parliament [--legislature=XV] [--chamber=congreso|senado] [--min-score=0.32] [--dry-run]` — cruza iniciativas y votaciones parlamentarias con compromisos 29-N y propone candidatos en `ai_review_queue`
 
 ## Documentación
 

@@ -26,6 +26,7 @@ import { CasesTab, VERIFICATION_TIER_META } from './CasesTab';
 import { CompareTab } from './CompareTab';
 import { FulfillmentTab } from './FulfillmentTab';
 import { IndicatorsTab } from './IndicatorsTab';
+import { ParliamentTab } from './ParliamentTab';
 import {
   STATEMENT_QUOTE_META,
   STATEMENT_RELATION_META,
@@ -40,6 +41,7 @@ type Tab =
   | 'comparador'
   | 'cumplimiento'
   | 'boe'
+  | 'parlamento'
   | 'casos'
   | 'comparecencias'
   | 'indicadores'
@@ -1266,6 +1268,7 @@ export function App() {
               ['comparador', 'Comparador'],
               ['cumplimiento', 'Cumplimiento'],
               ['boe', 'BOE'],
+              ['parlamento', 'Parlamento'],
               [
                 'casos',
                 data && data.stats.casesCount > 0
@@ -2063,6 +2066,13 @@ export function App() {
               />
             )}
 
+            {tab === 'parlamento' && (
+              <ParliamentTab
+                parties={data.parties}
+                policyAreaLabels={POLICY_AREA_LABELS}
+              />
+            )}
+
             {tab === 'fuentes' && (
               <section className="card">
                 <div className="card-head">
@@ -2174,6 +2184,7 @@ export function App() {
                     <option value="commitment_match">Cruces BOE ↔ Compromisos</option>
                     <option value="news_linking">Casos / Noticias (Fase 1.5)</option>
                     <option value="statement_contrast">Comparecencias ↔ Programas (Fase 1.6)</option>
+                    <option value="parliament_match">Parlamento ↔ Programas (Fase 2)</option>
                   </select>
 
                   <select

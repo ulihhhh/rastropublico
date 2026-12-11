@@ -88,14 +88,14 @@ Objetivo: construir el motor reutilizable de series temporales oficiales y conge
 - [x] **Workers `ingest-indicators` e `import-indicators` (coste 0 €):** núcleo determinista testeado (`indicators-core.ts`, 5 tests), ingesta automática desde APIs JSON abiertas sin clave (**288 observaciones reales 2018–2026**: INE EPA `EPA453100`, INE IPC `IPC251856`, Eurostat/INE PIB volumen `namq_10_gdp`, Eurostat/IGAE déficit `gov_10dd_edpt1`, Eurostat/IGAE presión fiscal `gov_10a_taxag`, Eurostat/BCE prima de riesgo ES–DE `irt_lt_mcby_m`) más importación verificada de boletines (`docs/indicadores/series-boletines-29n.json`: TGSS afiliación media, MIVAU €/m² y audiencia mensual La 1 RTVE; **294 observaciones totales**).
 - [x] **API y pestaña dedicada en la web:** endpoints `/api/indicators`, `/api/indicators/:slug/series` y `/api/admin/indicators/:slug/observations` (3 tests en `indicators.test.ts`), y nueva pestaña independiente **Indicadores** (`IndicatorsTab.tsx`) con tarjetas KPI, sparklines SVG, gráfica interactiva con bandas de mandatos (`government_terms`) y línea del 29-N, más formulario de alta/actualización manual.
 
-### Fase 2 — Actividad parlamentaria (Congreso y Senado) *(a partir de la constitución de las Cortes del 23-dic y arranque de la XVI Legislatura)*
+### Fase 2 — Actividad parlamentaria (Congreso y Senado) *(implementada — lista para ingesta histórica XV y arranque XVI Legislatura)*
 
 Objetivo: contrastar lo prometido con lo impulsado y votado en las Cortes Generales.
 
-- [ ] Ingesta de iniciativas legislativas, enmiendas y votaciones nominales del Pleno (Datos Abiertos del Congreso).
-- [ ] Ingesta de tramitación, enmiendas y vetos en el Senado.
-- [ ] Modelo de datos para grupos parlamentarios, votaciones nominales y vínculo con `manifesto_commitments` y `legal_acts`.
-- [ ] Vistas de trazabilidad del voto por partido y por compromiso.
+- [x] Ingesta de iniciativas legislativas, enmiendas y votaciones nominales del Pleno (Datos Abiertos del Congreso: `ingest-congress` con parsers JSON/XML deterministas y `import-parliament`).
+- [x] Ingesta de tramitación, enmiendas y vetos en el Senado (Datos Abiertos XML del Senado: `ingest-senate` con detección de veto, enmiendas y vínculo al expediente del Congreso).
+- [x] Modelo de datos para grupos parlamentarios, iniciativas, votaciones nominales individuales y vínculo con `manifesto_commitments` y `legal_acts` (`0010_phase2_parliament.sql`: `parliamentary_groups`, `parliamentary_initiatives`, `parliamentary_votes`, `parliamentary_vote_records`, `commitment_parliament_links` con HNSW `pgvector` y `match-parliament` en `ai_review_queue`).
+- [x] Vistas de trazabilidad del voto por partido y por compromiso (endpoints `/api/parliament/*` y pestaña **Parlamento** con subvistas *Iniciativas*, *Votaciones*, *Trazabilidad voto ↔ programa* y *Grupos y cohesión*).
 
 ### Fase 3 — Contratación pública y subvenciones (PLACSP y BDNS)
 
