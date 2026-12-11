@@ -947,6 +947,52 @@ const INDICATOR_DEFINITIONS_SEED = [
     isIndustryMetric: false,
     displayOrder: 56,
   },
+  // Fase 5: Series de opinión y coyuntura del CIS
+  {
+    slug: 'cis-situacion-politica',
+    name: 'CIS — Valoración buena/muy buena de la situación política',
+    shortName: 'CIS Situación política',
+    category: 'opinion_cis',
+    unit: '% encuestados',
+    frequency: 'monthly',
+    polarity: 'higher_better',
+    sourceSlug: 'cis',
+    sourceSeriesCode: 'CIS_BAROMETRO_SIT_POLITICA',
+    methodologyNote:
+      'Porcentaje de personas encuestadas que califican la situación política general de España como buena o muy buena en el Barómetro mensual del CIS.',
+    isIndustryMetric: false,
+    displayOrder: 110,
+  },
+  {
+    slug: 'cis-situacion-economica',
+    name: 'CIS — Valoración buena/muy buena de la situación económica',
+    shortName: 'CIS Situación económica',
+    category: 'opinion_cis',
+    unit: '% encuestados',
+    frequency: 'monthly',
+    polarity: 'higher_better',
+    sourceSlug: 'cis',
+    sourceSeriesCode: 'CIS_BAROMETRO_SIT_ECONOMICA',
+    methodologyNote:
+      'Porcentaje de personas encuestadas que califican la situación económica general de España como buena o muy buena en el Barómetro mensual del CIS.',
+    isIndustryMetric: false,
+    displayOrder: 112,
+  },
+  {
+    slug: 'cis-modelo-autonomico',
+    name: 'CIS — Preferencia por mantener el Estado de las Autonomías actual',
+    shortName: 'CIS Estado Autonomías',
+    category: 'opinion_cis',
+    unit: '% encuestados',
+    frequency: 'quarterly',
+    polarity: 'neutral',
+    sourceSlug: 'cis',
+    sourceSeriesCode: 'CIS_MODELO_TERRITORIAL_ACTUAL',
+    methodologyNote:
+      'Porcentaje de ciudadanía favorable a un Estado con comunidades autónomas como en la actualidad (Barómetros del Centro de Investigaciones Sociológicas).',
+    isIndustryMetric: false,
+    displayOrder: 114,
+  },
 ] as const;
 
 async function main() {

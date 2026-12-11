@@ -8,6 +8,7 @@ import {
   commitmentLegalMatches,
   commitmentParliamentLinks,
   conflictResolutions,
+  constitutionalCases,
   db,
   defaultScoreForImportance,
   governmentTerms,
@@ -64,6 +65,7 @@ import {
 } from './parliament.js';
 import { parseProcurementFilters, summarizeProcurementMetrics } from './procurement.js';
 import { parseGovernanceFilters, summarizeShareholdingsByHolder } from './governance.js';
+import { parseTerritorialFilters, summarizeCasesByCcaa } from './territorial.js';
 
 export type ReviewDecisionAction = 'approve' | 'edit' | 'reject';
 
@@ -4417,6 +4419,86 @@ export function createApp() {
       .from(cnmvFilings)
       .where(conds.length > 0 ? and(...conds) : undefined)
       .orderBy(desc(cnmvFilings.publishedAt), desc(cnmvFilings.id))
+      .limit(f.limit)
+      .offset(f.offset);
+
+    return c.json({ data: rows });
+  });
+
+  // --- Fase 5: Eje Estado ↔ CCAA (Tribunal Constitucional) y barómetros CIS ---
+
+  app.get('/api/territorial/overview', async (c) => {
+    const [tcRows, cisDefs] = await Promise.all([
+      db
+        .select({
+          autonomousCommunity: constitutionalCases.autonomousCommunity,
+          suspensionApplied: constitutionalCases.suspensionApplied,
+          caseKind: constitutionalCases.caseKind,
+          status: constitutionalCases.status,
+        })
+        .from(constitutionalCases),
+      db
+        .select({
+          id: indicatorDefinitions.id,
+          slug: indicatorDefinitions.slug,
+          name: indicatorDefinitions.name,
+          shortName: indicatorDefinitions.shortName,
+          unit: indicatorDefinitions.unit,
+          frequency: indicatorDefinitions.frequency,
+          methodologyNote: indicatorDefinitions.methodologyNote,
+        })
+        .from(indicatorDefinitions)
+        .where(eq(indicatorDefinitions.category, 'opinion_cis'))
+        .orderBy(asc(indicatorDefinitions.displayOrder)),
+    ]);
+
+    const byCcaa = summarizeCasesByCcaa(tcRows);
+
+    return c.json({
+      totals: {
+        cases: tcRows.length,
+        suspendedCases: tcRows.filter((r) => r.suspensionApplied).length,
+        ccaaCount: byCcaa.filter((r) => !r.ccaa.startsWith('Ámbito estatal')).length,
+        cisIndicators: cisDefs.length,
+      },
+      byCcaa,
+      cisIndicators: cisDefs,
+    });
+  });
+
+  app.get('/api/territorial/cases', async (c) => {
+    const f = parseTerritorialFilters({
+      ccaa: c.req.query('ccaa'),
+      caseKind: c.req.query('caseKind'),
+      status: c.req.query('status'),
+      onlySuspended: c.req.query('onlySuspended'),
+      q: c.req.query('q'),
+      limit: c.req.query('limit'),
+      offset: c.req.query('offset'),
+    });
+
+    const conds: SQL[] = [];
+    if (f.ccaa) conds.push(eq(constitutionalCases.autonomousCommunity, f.ccaa));
+    if (f.caseKind) conds.push(eq(constitutionalCases.caseKind, f.caseKind));
+    if (f.status) conds.push(eq(constitutionalCases.status, f.status));
+    if (f.onlySuspended) conds.push(eq(constitutionalCases.suspensionApplied, true));
+    if (f.q) {
+      const pattern = `%${f.q}%`;
+      conds.push(
+        or(
+          ilike(constitutionalCases.title, pattern),
+          ilike(constitutionalCases.appellant, pattern),
+          ilike(constitutionalCases.autonomousCommunity, pattern),
+          ilike(constitutionalCases.caseNumber, pattern),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select()
+      .from(constitutionalCases)
+      .where(conds.length > 0 ? and(...conds) : undefined)
+      .orderBy(desc(constitutionalCases.filedAt), desc(constitutionalCases.id))
       .limit(f.limit)
       .offset(f.offset);
 

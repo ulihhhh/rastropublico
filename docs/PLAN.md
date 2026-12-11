@@ -115,13 +115,13 @@ Objetivo: ofrecer contexto fiscal detallado, societario y de gobernanza ampliand
 - [x] Informes de fiscalización del Tribunal de Cuentas y evaluaciones de la AIReF (`audit_reports` + parser RSS/JSON `governance-core.ts` con clasificación por ámbito y detección de alertas/reparos).
 - [x] Resoluciones de la Oficina de Conflictos de Intereses (`conflict_resolutions` con cálculo de `cooling_off_days` y detección automática de puertas giratorias) y pestaña web **SEPI y Control** (`GovernanceTab.tsx`).
 
-### Fase 5 — Eje Estado ↔ CCAA y consolidación informativa
+### Fase 5 — Eje Estado ↔ CCAA y consolidación informativa *(implementada — roadmap funcional completo)*
 
 Objetivo: completar la foto territorial e integrar contexto demoscópico y consolidación transversal de vistas (casos, comparecencias e indicadores).
 
-- [ ] Recursos de inconstitucionalidad y conflictos positivos de competencias ante el Tribunal Constitucional.
-- [ ] Series de opinión y coyuntura del CIS (sobre el motor de series temporales de Fase 1.7).
-- [ ] Consolidación avanzada de `news_linking` y revisión de arquitectura de navegación (valorar agrupación de pestañas entre Casos, Comparecencias y Contexto informativo).
+- [x] Recursos de inconstitucionalidad y conflictos positivos de competencias ante el Tribunal Constitucional (`0013_phase5_territorial_cis.sql`: tabla `constitutional_cases`, parser BOE→TC `territorial-core.ts`, workers `ingest-tc` e `import-territorial` con detección automática de CC.AA. y suspensión art. 161.2 CE).
+- [x] Series de opinión y coyuntura del CIS sobre el motor de series temporales de Fase 1.7 (nueva categoría `opinion_cis` y 3 indicadores sembrados: situación política, situación económica y preferencia por el Estado de las Autonomías).
+- [x] Consolidación de arquitectura de navegación en `App.tsx` (15 pestañas agrupadas en 3 bloques temáticos: *Programa 29-N*, *Instituciones y Dinero Público* y *Radar y Curación*) y nueva pestaña **Estado ↔ CCAA** (`TerritorialTab.tsx`).
 
 ---
 

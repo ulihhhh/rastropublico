@@ -1,7 +1,7 @@
 # Estado actual — Rastro Público
 
 **Última actualización:** 2026-12-11  
-**Fase activa:** Fases 2 (Congreso/Senado), 3 (PLACSP/BDNS) y 4 (Cuentas públicas, SEPI/IBEX/CNMV, TCU/AIReF y OCI) implementadas (**30 tablas**, **12 indicadores**, **14 pestañas** y **103/103 tests**; siguiente hito: **Fase 5 Eje Estado ↔ CCAA y consolidación informativa**)
+**Fase activa:** **Roadmap funcional completo (Fases 0 a 5 implementadas)** — **31 tablas**, **15 indicadores** (incl. cuentas públicas y CIS), **15 pestañas agrupadas en 3 bloques** y **108/108 tests**; listo para despliegue cloud y automatización CI/cron cuando se decida)
 
 ---
 
@@ -9,7 +9,11 @@
 
 Las **Fases 0 y 1 están cerradas técnicamente** a **coste 0 €** (con los **12 de 12 programas del 29-N archivados y extraídos** y el **reparto de 350 escaños consolidado tras el voto CERA**; solo quedan hitos externos futuros: proclamación oficial de totales de votos en el BOE / investidura, y cron en GitHub Actions cuando exista PostgreSQL cloud):
 
-- `npm test` (**103 tests unitarios**: `71` en `workers` y `32` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- `npm test` (**108 tests unitarios**: `74` en `workers` y `34` en `api`), `npm run typecheck` y `npm run build` pasan sin errores en los 4 workspaces.
+- **Fase 5 operativa (Eje Estado ↔ CCAA, barómetros CIS y navegación consolidada):**
+  - Migración `0013_phase5_territorial_cis.sql` (`constitutional_cases`), nueva categoría `opinion_cis` y **3 indicadores CIS** sembrados (`cis-situacion-politica`, `cis-situacion-economica`, `cis-modelo-autonomico`).
+  - Núcleo puro `territorial-core.ts` (3 tests) + workers `ingest-tc` (extracción automática a coste 0 € de recursos/conflictos del TC publicados en el BOE) e `import-territorial`.
+  - Endpoints `/api/territorial/overview` y `/api/territorial/cases` (2 tests en `territorial.test.ts`), pestaña **Estado ↔ CCAA** (`TerritorialTab.tsx`) y barra de navegación reorganizada en 3 bloques temáticos en `App.tsx`.
 - **Fase 4 operativa (Cuentas públicas, SEPI/IBEX/CNMV, TCU/AIReF y OCI):**
   - Migración `0012_phase4_governance_accounts.sql` (`state_shareholdings`, `cnmv_filings`, `audit_reports` y `conflict_resolutions`), **11 participaciones estatales** sembradas (SEPI, FROB, ENAIRE) y **3 nuevas series fiscales** (deuda pública PDE, gasto público e ingresos públicos % PIB) añadidas a `ingest-indicators`.
   - Núcleo determinista `governance-core.ts` (3 tests) + workers `ingest-governance` (RSS AIReF y CNMV) e `import-governance` (dossiers TCU/AIReF/OCI/CNMV).

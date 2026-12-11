@@ -24,6 +24,7 @@ const CATEGORY_LABELS: Record<'all' | IndicatorCategory, string> = {
   fiscal: 'Fiscalidad y cuentas',
   precios_vivienda: 'Precios y vivienda',
   medios_publicos: 'Medios públicos',
+  opinion_cis: 'Opinión y coyuntura (CIS)',
 };
 
 const FREQUENCY_LABELS: Record<IndicatorFrequency, string> = {

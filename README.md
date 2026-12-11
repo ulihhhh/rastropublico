@@ -73,6 +73,8 @@ Observatorio cívico y base de conocimiento en TypeScript sobre programas electo
 - `npm run worker -- resolve-entities [--min-similarity=0.82] [--dry-run]` — detecta duplicados/variantes en `organizations` (NIF/CIF, DIR3, UTEs) y propone alias en `ai_review_queue`
 - `npm run worker -- ingest-governance [--dry-run]` — ingiere RSS oficiales de AIReF y CNMV (Fase 4: control fiscal y hechos relevantes)
 - `npm run worker -- import-governance --file=<dossier.json> [--dry-run]` — importa dossiers verificados de CNMV, Tribunal de Cuentas / AIReF y resoluciones OCI
+- `npm run worker -- ingest-tc [--dry-run]` — extrae automáticamente recursos y conflictos Estado ↔ CCAA del Tribunal Constitucional desde el BOE
+- `npm run worker -- import-territorial --file=<dossier.json> [--dry-run]` — importa un dossier JSON verificado de recursos y conflictos ante el Tribunal Constitucional
 
 ## Documentación
 

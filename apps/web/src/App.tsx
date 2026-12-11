@@ -29,6 +29,7 @@ import { GovernanceTab } from './GovernanceTab';
 import { IndicatorsTab } from './IndicatorsTab';
 import { ParliamentTab } from './ParliamentTab';
 import { ProcurementTab } from './ProcurementTab';
+import { TerritorialTab } from './TerritorialTab';
 import {
   STATEMENT_QUOTE_META,
   STATEMENT_RELATION_META,
@@ -44,6 +45,7 @@ type Tab =
   | 'cumplimiento'
   | 'boe'
   | 'parlamento'
+  | 'territorial'
   | 'contratacion'
   | 'control'
   | 'casos'
@@ -1263,53 +1265,88 @@ export function App() {
           <p className="eyebrow">Observatorio de datos públicos · España · Legislatura 29-N 2026</p>
           <h1>Rastro Público</h1>
         </div>
-        <nav className="tabs" aria-label="Secciones principales">
+        <nav className="tabs" aria-label="Secciones principales" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.45rem' }}>
           {(
             [
-              ['resumen', 'Resumen 29-N'],
-              ['programas', 'Programas'],
-              ['compromisos', 'Compromisos'],
-              ['comparador', 'Comparador'],
-              ['cumplimiento', 'Cumplimiento'],
-              ['boe', 'BOE'],
-              ['parlamento', 'Parlamento'],
-              ['contratacion', 'Contratos y BDNS'],
-              ['control', 'SEPI y Control'],
-              [
-                'casos',
-                data && data.stats.casesCount > 0
-                  ? `Casos / Radar (${data.stats.casesCount})`
-                  : 'Casos / Radar',
-              ],
-              [
-                'comparecencias',
-                data && data.stats.statementsCount > 0
-                  ? `Comparecencias (${data.stats.statementsCount})`
-                  : 'Comparecencias',
-              ],
-              [
-                'indicadores',
-                data && data.stats.indicatorsCount > 0
-                  ? `Indicadores (${data.stats.indicatorsCount})`
-                  : 'Indicadores',
-              ],
-              ['fuentes', 'Fuentes'],
-              [
-                'cola',
-                data && data.stats.pendingReviewsCount > 0
-                  ? `Curación IA (${data.stats.pendingReviewsCount})`
-                  : 'Curación IA',
-              ],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={tab === key ? 'tab active' : 'tab'}
-              onClick={() => setTab(key)}
+              {
+                group: 'Programa 29-N',
+                items: [
+                  ['resumen', 'Resumen 29-N'],
+                  ['programas', 'Programas'],
+                  ['compromisos', 'Compromisos'],
+                  ['comparador', 'Comparador'],
+                  ['cumplimiento', 'Cumplimiento'],
+                ],
+              },
+              {
+                group: 'Instituciones y Dinero Público',
+                items: [
+                  ['boe', 'BOE'],
+                  ['parlamento', 'Parlamento'],
+                  ['territorial', 'Estado ↔ CCAA'],
+                  ['contratacion', 'Contratos y BDNS'],
+                  ['control', 'SEPI y Control'],
+                  [
+                    'indicadores',
+                    data && data.stats.indicatorsCount > 0
+                      ? `Indicadores (${data.stats.indicatorsCount})`
+                      : 'Indicadores',
+                  ],
+                ],
+              },
+              {
+                group: 'Radar y Curación',
+                items: [
+                  [
+                    'casos',
+                    data && data.stats.casesCount > 0
+                      ? `Casos / Radar (${data.stats.casesCount})`
+                      : 'Casos / Radar',
+                  ],
+                  [
+                    'comparecencias',
+                    data && data.stats.statementsCount > 0
+                      ? `Comparecencias (${data.stats.statementsCount})`
+                      : 'Comparecencias',
+                  ],
+                  ['fuentes', 'Fuentes'],
+                  [
+                    'cola',
+                    data && data.stats.pendingReviewsCount > 0
+                      ? `Curación IA (${data.stats.pendingReviewsCount})`
+                      : 'Curación IA',
+                  ],
+                ],
+              },
+            ] as ReadonlyArray<{ group: string; items: ReadonlyArray<readonly [Tab, string]> }>
+          ).map((section) => (
+            <div
+              key={section.group}
+              style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}
             >
-              {label}
-            </button>
+              <span
+                className="muted"
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  minWidth: '125px',
+                }}
+              >
+                {section.group}
+              </span>
+              {section.items.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={tab === key ? 'tab active' : 'tab'}
+                  onClick={() => setTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
       </header>
@@ -2084,6 +2121,13 @@ export function App() {
             )}
 
             {tab === 'control' && <GovernanceTab />}
+
+            {tab === 'territorial' && (
+              <TerritorialTab
+                policyAreaLabels={POLICY_AREA_LABELS}
+                onOpenIndicators={() => setTab('indicadores')}
+              />
+            )}
 
             {tab === 'fuentes' && (
               <section className="card">

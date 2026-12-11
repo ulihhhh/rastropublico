@@ -1187,7 +1187,8 @@ export type IndicatorCategory =
   | 'macro'
   | 'fiscal'
   | 'precios_vivienda'
-  | 'medios_publicos';
+  | 'medios_publicos'
+  | 'opinion_cis';
 
 export type IndicatorFrequency = 'daily' | 'monthly' | 'quarterly' | 'annual';
 export type IndicatorPolarity = 'higher_better' | 'lower_better' | 'neutral';
@@ -1905,4 +1906,71 @@ export async function fetchCnmvFilings(params?: {
   const res = await fetch(`/api/governance/cnmv${qs.toString() ? `?${qs}` : ''}`);
   if (!res.ok) throw new Error(`Error al cargar hechos relevantes CNMV (${res.status})`);
   return (await res.json()) as { data: CnmvFilingRow[] };
+}
+
+// --- Fase 5: Eje Estado ↔ CCAA (Tribunal Constitucional) y barómetros CIS ---
+
+export interface TerritorialOverviewResponse {
+  totals: {
+    cases: number;
+    suspendedCases: number;
+    ccaaCount: number;
+    cisIndicators: number;
+  };
+  byCcaa: Array<{
+    ccaa: string;
+    total: number;
+    suspended: number;
+    recursos: number;
+    conflictos: number;
+  }>;
+  cisIndicators: Array<{
+    id: number;
+    slug: string;
+    name: string;
+    shortName: string;
+    unit: string;
+    frequency: string;
+    methodologyNote: string | null;
+  }>;
+}
+
+export interface ConstitutionalCaseRow {
+  id: number;
+  caseNumber: string | null;
+  caseKind: string;
+  title: string;
+  appellant: string;
+  respondent: string | null;
+  autonomousCommunity: string | null;
+  challengedNorm: string | null;
+  policyArea: string;
+  status: string;
+  suspensionApplied: boolean;
+  filedAt: string;
+  resolvedAt: string | null;
+  decisionSummary: string | null;
+  sourceUrl: string;
+}
+
+export async function fetchTerritorialOverview(): Promise<TerritorialOverviewResponse> {
+  const res = await fetch('/api/territorial/overview');
+  if (!res.ok) throw new Error(`Error al cargar resumen territorial (${res.status})`);
+  return (await res.json()) as TerritorialOverviewResponse;
+}
+
+export async function fetchConstitutionalCases(params?: {
+  ccaa?: string;
+  caseKind?: string;
+  onlySuspended?: boolean;
+  q?: string;
+}): Promise<{ data: ConstitutionalCaseRow[] }> {
+  const qs = new URLSearchParams();
+  if (params?.ccaa && params.ccaa !== 'all') qs.set('ccaa', params.ccaa);
+  if (params?.caseKind && params.caseKind !== 'all') qs.set('caseKind', params.caseKind);
+  if (params?.onlySuspended) qs.set('onlySuspended', 'true');
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const res = await fetch(`/api/territorial/cases${qs.toString() ? `?${qs}` : ''}`);
+  if (!res.ok) throw new Error(`Error al cargar recursos del TC (${res.status})`);
+  return (await res.json()) as { data: ConstitutionalCaseRow[] };
 }

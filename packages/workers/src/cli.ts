@@ -9,6 +9,7 @@ import { runEmbedRecords } from './jobs/embed-records.js';
 import { runExtractManifesto, type ExtractManifestoOptions } from './jobs/extract-manifesto.js';
 import { runImportCommitments } from './jobs/import-commitments.js';
 import { runImportGovernance, runIngestGovernance } from './jobs/ingest-governance.js';
+import { runImportTerritorial, runIngestTcFromBoe } from './jobs/ingest-territorial.js';
 import { runImportIndicators, runIngestIndicators } from './jobs/ingest-indicators.js';
 import {
   runImportParliament,
@@ -634,6 +635,21 @@ async function main() {
       });
       break;
     }
+    case 'ingest-tc': {
+      await runIngestTcFromBoe({ dryRun: args.includes('--dry-run') });
+      break;
+    }
+    case 'import-territorial': {
+      const fileArg = args.find((a) => a.startsWith('--file='))?.slice('--file='.length).trim();
+      if (!fileArg) {
+        throw new Error('Uso: npm run worker -- import-territorial --file=<ruta.json> [--dry-run]');
+      }
+      await runImportTerritorial({
+        filePath: fileArg,
+        dryRun: args.includes('--dry-run'),
+      });
+      break;
+    }
     default:
       console.log('Uso: npm run worker -- <job> [opciones]');
       console.log('Jobs disponibles (Fase 0, Fase 1, Fase 1.5 y Fase 1.6):');
@@ -726,6 +742,12 @@ async function main() {
       );
       console.log(
         '  import-governance    Importa un dossier JSON verificado de CNMV, Tribunal de Cuentas / AIReF y resoluciones OCI (--file=... [--dry-run])',
+      );
+      console.log(
+        '  ingest-tc            Extrae automáticamente recursos y conflictos Estado ↔ CCAA del Tribunal Constitucional desde el BOE ([--dry-run])',
+      );
+      console.log(
+        '  import-territorial   Importa un dossier JSON verificado de recursos y conflictos ante el Tribunal Constitucional (--file=... [--dry-run])',
       );
       console.log(
         '                       Opciones IA: --provider=<ollama|openai-compatible|gemini> --model=<modelo> --base-url=<url> --think|--no-think',

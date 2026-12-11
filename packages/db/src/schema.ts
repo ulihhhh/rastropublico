@@ -534,7 +534,8 @@ export type IndicatorCategory =
   | 'macro'
   | 'fiscal'
   | 'precios_vivienda'
-  | 'medios_publicos';
+  | 'medios_publicos'
+  | 'opinion_cis';
 
 export type IndicatorFrequency = 'daily' | 'monthly' | 'quarterly' | 'annual';
 export type IndicatorPolarity = 'higher_better' | 'lower_better' | 'neutral';
@@ -1159,5 +1160,57 @@ export const conflictResolutions = pgTable(
     index('conflict_resolutions_date_idx').on(t.resolutionDate),
     index('conflict_resolutions_decision_idx').on(t.decisionType),
     index('conflict_resolutions_target_org_idx').on(t.targetOrgId),
+  ],
+);
+
+// --- Fase 5: Eje Estado ↔ CCAA (Tribunal Constitucional) y coyuntura CIS ---
+
+export type ConstitutionalCaseKind =
+  | 'recurso_inconstitucionalidad'
+  | 'conflicto_competencias'
+  | 'cuestion_inconstitucionalidad'
+  | 'impugnacion_art_161_2'
+  | 'other';
+
+export type ConstitutionalCaseStatus =
+  | 'admitido'
+  | 'suspendido'
+  | 'resuelto_estimado'
+  | 'resuelto_parcial'
+  | 'resuelto_desestimado'
+  | 'extinguido'
+  | 'other';
+
+// 29. Recursos y conflictos Estado ↔ CCAA ante el Tribunal Constitucional
+export const constitutionalCases = pgTable(
+  'constitutional_cases',
+  {
+    id: serial('id').primaryKey(),
+    externalId: text('external_id').notNull(),
+    caseNumber: text('case_number'), // Ej. 4521-2026
+    caseKind: text('case_kind').notNull().default('recurso_inconstitucionalidad'),
+    title: text('title').notNull(),
+    appellant: text('appellant').notNull(), // Gobierno de España | Generalitat | 50 diputados...
+    respondent: text('respondent'),
+    autonomousCommunity: text('autonomous_community'), // Cataluña, Andalucía, Madrid, País Vasco...
+    challengedNorm: text('challenged_norm'),
+    legalActId: integer('legal_act_id').references(() => legalActs.id, { onDelete: 'set null' }),
+    policyArea: text('policy_area').notNull().default('territorio_ccaa'),
+    status: text('status').notNull().default('admitido'),
+    suspensionApplied: boolean('suspension_applied').notNull().default(false), // Art. 161.2 CE
+    filedAt: timestamp('filed_at', { withTimezone: true }).notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    decisionSummary: text('decision_summary'),
+    sourceId: integer('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    sourceUrl: text('source_url').notNull(),
+    rawSha256: text('raw_sha256'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('constitutional_cases_external_id_idx').on(t.externalId),
+    index('constitutional_cases_ccaa_idx').on(t.autonomousCommunity),
+    index('constitutional_cases_kind_status_idx').on(t.caseKind, t.status),
+    index('constitutional_cases_filed_idx').on(t.filedAt),
   ],
 );
